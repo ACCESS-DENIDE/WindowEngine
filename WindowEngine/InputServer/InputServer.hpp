@@ -3,8 +3,8 @@
 
 
 #include "../../ImGui/imgui/imgui.h"
-#include "../../ImGUI/backend/imgui_impl_glfw.h"
-#include "../../ImGUI/backend/imgui_impl_opengl2.h"
+#include "../../ImGui/backend/imgui_impl_glfw.h"
+#include "../../ImGui/backend/imgui_impl_opengl2.h"
 #include "../../ImGui/GLFW/glfw3.h"
 
 #include "../../SimpleLogger/SimpleLogger.hpp"
