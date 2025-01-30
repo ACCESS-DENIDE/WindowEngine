@@ -1,0 +1,6 @@
+[submodule "ImGui"]
+	path = ImGui
+	url = http://dro3dserver.ru:9000/beer-hunters/libimgui
+[submodule "SimpleLogger"]
+	path = SimpleLogger
+	url = http://dro3dserver.ru:9000/beer-hunters/libsimplelogger
