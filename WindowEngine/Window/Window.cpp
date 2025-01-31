@@ -164,6 +164,11 @@ ACD::Window::Window(const Window &origin)
     }
 }
 
+ACD::InputServer *ACD::Window::GetInputServer()
+{
+    return (&input_server);
+}
+
 int ACD::Window::Launch()
 {
     if (!is_setedup){

@@ -61,6 +61,7 @@ namespace ACD{
             Window();
             Window(ImVec2 dim, std::string title=DEFAULT_TITLE, ImGuiConfigFlags flags=DEFAULT_FLAGS, UIStyle ui_style=DEFAULT_UI_STYLE);
             Window(const Window &origin);
+            InputServer* GetInputServer();
             int Launch();
             int AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(ImGuiIO* io, bool *open_flag));
             ~Window();
