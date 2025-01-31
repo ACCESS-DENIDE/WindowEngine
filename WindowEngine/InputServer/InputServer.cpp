@@ -63,6 +63,11 @@ void ACD::InputServer::SetIO(ImGuiIO *new_io)
     is_ready=true;
 }
 
+ImGuiIO *ACD::InputServer::GetIO()
+{
+    return io;
+}
+
 ImVec2 ACD::InputServer::GetMousePos()
 {
     return io->MousePos;

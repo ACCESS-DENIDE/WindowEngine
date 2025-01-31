@@ -59,6 +59,7 @@ namespace ACD{
             InputServer(const InputServer &origin);
             void PollInputs();
             void SetIO(ImGuiIO* new_io);
+            ImGuiIO* GetIO();
             ImVec2 GetMousePos();
             ImVec2 GetMouseDelta();
             ~InputServer();

@@ -89,11 +89,11 @@ void ACD::Window::Initiation()
 {
     s_log.Log("Window default initiation is not overriden", LoggingLevel::WARN, "Window");
 }
-void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(ImGuiIO *, bool *))
+void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(InputServer *, bool *))
 {
     SubWindowResult res=SubWindowResult::OK;
     ImGui::Begin(sub_window_name, subwindow_o_flag, subwindow_flags);
-    res=func_ptr(io, subwindow_o_flag);
+    res=func_ptr(&input_server, subwindow_o_flag);
     ImGui::End();
 
     switch(res){
@@ -231,7 +231,7 @@ int ACD::Window::Launch()
     return 0;
 }
 
-int ACD::Window::AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(ImGuiIO *io, bool *open_flag))
+int ACD::Window::AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
 {
     SubWindow* buffer=new SubWindow[subwindow_count+1];
 

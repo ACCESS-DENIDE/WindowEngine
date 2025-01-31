@@ -28,7 +28,7 @@ namespace ACD{
         std::string title;
         bool* is_open;
         ImGuiWindowFlags flags;
-        SubWindowResult (*ptr)(ImGuiIO* io, bool *open_flag);
+        SubWindowResult (*ptr)(InputServer* io, bool *open_flag);
     };
     class Window{
         private:
@@ -54,7 +54,7 @@ namespace ACD{
             bool ProcessInput();
             virtual void GenerateFrame();
             virtual void Initiation();
-            void GenerateSubwindows(const char* sub_window_name, bool* subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(ImGuiIO *, bool *));
+            void GenerateSubwindows(const char* sub_window_name, bool* subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(InputServer *, bool *));
             void RenderFrame();
         public:
 
@@ -63,7 +63,7 @@ namespace ACD{
             Window(const Window &origin);
             InputServer* GetInputServer();
             int Launch();
-            int AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(ImGuiIO* io, bool *open_flag));
+            int AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer* io, bool *open_flag));
             ~Window();
 
             Window operator = (const Window &origin);
