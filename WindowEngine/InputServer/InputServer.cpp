@@ -9,29 +9,38 @@ ACD::InputServer::InputServer()
 {
     io=nullptr;
     is_ready=false;
-    groups_amount=0;
-    groups=nullptr;
+    groups.clear();
+    active_group=nullptr;
 }
 
 ACD::InputServer::InputServer(ImGuiIO *new_io)
 {
     io=new_io;
     is_ready=true;
-    groups_amount=0;
-    groups=nullptr;
+    groups.clear();
+    active_group=nullptr;
 }
 
 ACD::InputServer::InputServer(const InputServer &origin)
 {
     this->io=origin.io;
     this->is_ready=origin.is_ready;
-    this->last_mouse_pos=origin.last_mouse_pos;
     this->active_group=origin.active_group;
-    this->groups_amount=origin.groups_amount;
 
-    this->groups=new InputGroup[groups_amount];
-    for(int i=0; i<groups_amount; i++){
-        this->groups[i]=origin.groups[i];
+    
+
+    for(std::map<std::string, InputGroup>::const_iterator it = origin.groups.begin(); it!=origin.groups.end(); it++){
+        InputGroup temp;
+        InputGroup source=it->second;
+        temp.events_amount=source.events_amount;
+        temp.id=source.id;
+        temp.events=new InputEvent[temp.events_amount];
+
+        for(int i =0; i<temp.events_amount; i++){
+            temp.events[i]=source.events[i];
+        }
+
+        this->groups.insert(std::pair<std::string, InputGroup> (it->first, temp));
     }
 
 }
@@ -43,18 +52,16 @@ void ACD::InputServer::PollInputs()
         return;
     }
 
-    if(groups_amount==0){
+    if(groups.size()==0){
         s_log.Log("InputServer has no groups", LoggingLevel::ERR, "InputServer");
         return;
     }
 
-    for(int i=0; i<active_group.events_amount; i++){
-        if(active_group.events[i].type==CheckInput(active_group.events[i])){
-            active_group.events[i].callback();
+    for(int i=0; i<active_group->events_amount; i++){
+        if(active_group->events[i].type==CheckInput(active_group->events[i])){
+            active_group->events[i].callback();
         }
     }
-
-    last_mouse_pos=io->MousePos;
 }
 
 void ACD::InputServer::SetIO(ImGuiIO *new_io)
@@ -80,15 +87,10 @@ ImVec2 ACD::InputServer::GetMouseDelta()
 
 ACD::InputServer::~InputServer()
 {
-    if(groups!=nullptr){
-        for (int i = 0; i < groups_amount; i++)
-        {
-            if(groups[i].events!=nullptr){
-                delete [] groups[i].events;
-            }
-        }
+    for(std::map<std::string, InputGroup>::const_iterator it = groups.begin(); it!=groups.end(); it++){
         
-        delete [] groups;
+        delete [] it->second.events;
+
     }
 }
 
@@ -96,13 +98,22 @@ ACD::InputServer ACD::InputServer::operator=(const InputServer &origin)
 {
     this->io=origin.io;
     this->is_ready=origin.is_ready;
-    this->last_mouse_pos=origin.last_mouse_pos;
     this->active_group=origin.active_group;
-    this->groups_amount=origin.groups_amount;
 
-    this->groups=new InputGroup[groups_amount];
-    for(int i=0; i<groups_amount; i++){
-        this->groups[i]=origin.groups[i];
+    
+
+    for(std::map<std::string, InputGroup>::const_iterator it = origin.groups.begin(); it!=origin.groups.end(); it++){
+        InputGroup temp;
+        InputGroup source=it->second;
+        temp.events_amount=source.events_amount;
+        temp.id=source.id;
+        temp.events=new InputEvent[temp.events_amount];
+
+        for(int i =0; i<temp.events_amount; i++){
+            temp.events[i]=source.events[i];
+        }
+
+        this->groups.insert(std::pair<std::string, InputGroup> (it->first, temp));
     }
 
     return *this;

@@ -1,6 +1,7 @@
 #ifndef INPUTSERVER_CLASS
 #define INPUTSERVER_CLASS
 
+#include <map>
 
 #include "../../ImGui/imgui/imgui.h"
 #include "../../ImGui/backend/imgui_impl_glfw.h"
@@ -45,10 +46,8 @@ namespace ACD{
 
             bool is_ready;
             ImGuiIO* io;
-            ImVec2 last_mouse_pos;
-            InputGroup active_group;
-            InputGroup* groups;
-            unsigned int groups_amount; 
+            InputGroup* active_group;
+            std::map<std::string, InputGroup> groups;
 
             InputType CheckInput(InputEvent& event);
 

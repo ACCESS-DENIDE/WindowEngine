@@ -89,6 +89,10 @@ void ACD::Window::Initiation()
 {
     s_log.Log("Window default initiation is not overriden", LoggingLevel::WARN, "Window");
 }
+void ACD::Window::FrameLogic()
+{
+    s_log.Log("Window default logic function is not overriden", LoggingLevel::WARN, "Window");
+}
 void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(InputServer *, bool *))
 {
     SubWindowResult res=SubWindowResult::OK;
@@ -107,6 +111,7 @@ void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindo
             is_showing=false; 
             break;
         default:
+            s_log.Log("Dies of cringe (unaccessable code region accessed)", LoggingLevel::CRIT, "Window");
             is_showing=false;
             break;
     }

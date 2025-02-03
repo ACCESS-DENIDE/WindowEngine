@@ -1,6 +1,12 @@
 #ifndef WINDOW_CLASS
 #define WINDOW_CLASS
 
+
+#include "../../ImGui/imgui/imgui.h"
+#include "../../ImGui/backend/imgui_impl_glfw.h"
+#include "../../ImGui/backend/imgui_impl_opengl2.h"
+#include "../../ImGui/GLFW/glfw3.h"
+
 #include "../InputServer/InputServer.hpp"
 
 #define IS_SHOW_DEMOWINDOW true
@@ -52,8 +58,9 @@ namespace ACD{
 
             void Setup(ImVec2 dim, std::string title, ImGuiConfigFlags flags, UIStyle ui_style);
             bool ProcessInput();
-            virtual void GenerateFrame();
             virtual void Initiation();
+            virtual void FrameLogic();
+            virtual void GenerateFrame();
             void GenerateSubwindows(const char* sub_window_name, bool* subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(InputServer *, bool *));
             void RenderFrame();
         public:
