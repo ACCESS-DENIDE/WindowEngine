@@ -9,11 +9,17 @@ add_subdirectory("SimpleLogger")
 set(WINDOWENGINE_SOURCE_IN
     "${CMAKE_CURRENT_LIST_DIR}/WindowEngine/Window/Window.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/WindowEngine/InputServer/InputServer.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Profiler/Profiler.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Profiler/MemoryProfiler/MemoryProfiler.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/SmalFuncs/SmalFuncs.cpp"
     )
 
 set(WINDOWENGINE_HEADER_IN
     "${CMAKE_CURRENT_LIST_DIR}/WindowEngine/Window/Window.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/WindowEngine/InputServer/InputServer.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Profiler/Profiler.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Profiler/MemoryProfiler/MemoryProfiler.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/SmalFuncs/SmalFuncs.hpp"
     )
 
 list(APPEND WINDOWENGINE_SOURCE_IN ${IM_GUI_SOURCE})

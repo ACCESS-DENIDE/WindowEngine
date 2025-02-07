@@ -6,29 +6,30 @@ void ACD::glfw_error_callback(int error, const char *description)
     s_log.Log("GLFW Error ID: "+ std::to_string(error) + " Description: " + description, LoggingLevel::CRIT, "GLFW");
 }
 
-void ACD::Window::Setup(ImVec2 dim, std::string title, ImGuiConfigFlags flags, UIStyle ui_style)
+int ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UIStyle ui_style)
 {
     glfwSetErrorCallback(glfw_error_callback);
     if (!glfwInit()){
         s_log.Log("Failed to initialize GLFW", LoggingLevel::CRIT, "GLFW");
-        return ;
+        return int(WindowRetCodes::GLFW_ERROR);
     }
         
-    window = glfwCreateWindow(dim.x, dim.y, title.c_str(), nullptr, nullptr);
+    window = glfwCreateWindow(dim.x, dim.y, title, nullptr, nullptr);
     if (window == nullptr){
             s_log.Log("Failed to create GLFW window", LoggingLevel::CRIT, "GLFW");
-        return ;
+        return int(WindowRetCodes::GLFW_ERROR);
     }
-    subwindows=nullptr;
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+    ImPlot::CreateContext();
     io = &(ImGui::GetIO());
     (void)(*io);
     io->ConfigFlags = flags;
 
+    choosen_ui_style=ui_style;
     switch (ui_style)
     {
         case UIStyle::Dark:
@@ -56,7 +57,7 @@ void ACD::Window::Setup(ImVec2 dim, std::string title, ImGuiConfigFlags flags, U
     ImGui_ImplOpenGL2_Init();
 
     clear_color = DEFAULT_BACKGROUND_COLOR;
-    is_setedup=true;
+    is_ready=true;
     subwindow_count=0;
     subwindows=nullptr;
     is_showing=false;
@@ -64,7 +65,82 @@ void ACD::Window::Setup(ImVec2 dim, std::string title, ImGuiConfigFlags flags, U
     is_process_minimized=false;
 
     input_server=InputServer(io);
+
+    my_profiler=Profiler();
+    is_show_profiler=true;
+
+    registered_clabacks=nullptr;
+    registered_clabacks_amount=0;
+
+    send_warning=true;
+
+    return int(WindowRetCodes::SUCCESS);
 }
+
+ACD::Window::Window(const Window &origin)
+{
+    this->window=origin.window;
+    this->io=origin.io;
+    this->style=origin.style;
+    this->clear_color=origin.clear_color;
+    this->subwindow_count=origin.subwindow_count;
+    this->is_ready=origin.is_ready;
+    this->choosen_ui_style=origin.choosen_ui_style;
+    this->is_showing=origin.is_showing;
+
+    this->is_minimized=origin.is_minimized;
+    this->is_process_minimized=origin.is_process_minimized;
+    this->input_server=InputServer(this->io);
+    this->registered_clabacks_amount=origin.registered_clabacks_amount;
+    this->my_profiler=Profiler();
+    this->is_show_profiler=origin.is_show_profiler;
+    this->send_warning=origin.send_warning;
+
+    this->registered_clabacks=nullptr;
+    this->subwindows=nullptr;
+
+    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount);
+    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count);
+
+}
+
+ACD::Window ACD::Window::operator=(const Window &origin)
+{
+    if(this == &origin){
+       return *this;
+    }
+    this->window=origin.window;
+    this->io=origin.io;
+    this->style=origin.style;
+    this->clear_color=origin.clear_color;
+    this->subwindow_count=origin.subwindow_count;
+    this->is_ready=origin.is_ready;
+    this->choosen_ui_style=origin.choosen_ui_style;
+    this->is_showing=origin.is_showing;
+
+    this->is_minimized=origin.is_minimized;
+    this->is_process_minimized=origin.is_process_minimized;
+    this->input_server=InputServer(this->io);
+    this->registered_clabacks_amount=origin.registered_clabacks_amount;
+    this->my_profiler=Profiler();
+    this->is_show_profiler=origin.is_show_profiler;
+    this->send_warning=origin.send_warning;
+
+    if(this->registered_clabacks!=nullptr){
+        delete [] this->registered_clabacks;
+        this->registered_clabacks=nullptr;
+    }
+    if(this->subwindows!=nullptr){
+        delete [] this->subwindows;
+        this->subwindows=nullptr;
+    }
+
+    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount);
+    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count);
+
+    return *this;
+}
+
 
 bool ACD::Window::ProcessInput()
 {
@@ -75,7 +151,25 @@ bool ACD::Window::ProcessInput()
         return true;
     }
     else{
-        input_server.PollInputs();
+        int events_amount=0;
+        int* events=nullptr;
+        input_server.PollInputs(&events, &events_amount);
+
+        for(int i=0; i<events_amount; i++){
+            switch (registered_clabacks[events[i]].mode)
+            {
+                case InputCallbackType::INTERNAL:
+                    registered_clabacks[events[i]].ptr_internal(this);
+                    break;
+                case InputCallbackType::EXTERNAL:
+                    registered_clabacks[events[i]].ptr_external();
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        delete[] events;
     }
 
     return false;
@@ -91,7 +185,10 @@ void ACD::Window::Initiation()
 }
 void ACD::Window::FrameLogic()
 {
-    s_log.Log("Window default logic function is not overriden", LoggingLevel::WARN, "Window");
+    if(send_warning){
+        s_log.Log("Window default logic function is not overriden", LoggingLevel::WARN, "Window");
+        send_warning=false;
+    }
 }
 void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindow_o_flag, ImGuiWindowFlags subwindow_flags, SubWindowResult (*func_ptr)(InputServer *, bool *))
 {
@@ -140,33 +237,26 @@ void ACD::Window::RenderFrame()
     glfwSwapBuffers(window);
 }
 
+ACD::InputEventResult ACD::Window::SwitchProfiler(void* owner)
+{
+    Window* owner_cnv=(Window*)owner;
+    owner_cnv->is_show_profiler=!owner_cnv->is_show_profiler;
+
+    return InputEventResult::SUCCESS;
+
+}
+
+
 ACD::Window::Window()
 {
-    is_setedup=false;
+    is_ready=false;
     Setup(DEFAULT_DIMENSINOS, DEFAULT_TITLE, DEFAULT_FLAGS, DEFAULT_UI_STYLE);
 }
 
-ACD::Window::Window(ImVec2 dim, std::string title, ImGuiConfigFlags flags, UIStyle ui_style)
+ACD::Window::Window(ImVec2 dim, const char* title, ImGuiConfigFlags flags, UIStyle ui_style)
 {
-    is_setedup=false;
+    is_ready=false;
     Setup(dim, title, flags, ui_style);
-}
-
-ACD::Window::Window(const Window &origin)
-{
-    this->window=origin.window;
-    this->io=origin.io;
-    this->style=origin.style;
-    this->clear_color=origin.clear_color;
-    this->subwindow_count=origin.subwindow_count;
-    this->is_setedup=origin.is_setedup;
-    this->choosed_ui_style=origin.choosed_ui_style;
-    this->is_showing=origin.is_showing;
-
-    this->subwindows=new SubWindow[subwindow_count];
-    for(int i=0; i<subwindow_count; i++){
-        this->subwindows[i]=origin.subwindows[i];
-    }
 }
 
 ACD::InputServer *ACD::Window::GetInputServer()
@@ -176,27 +266,46 @@ ACD::InputServer *ACD::Window::GetInputServer()
 
 int ACD::Window::Launch()
 {
-    if (!is_setedup){
-        return -1;
+    if (!is_ready){
+        return int((WindowRetCodes::NOT_READY));
     }
 
     if(is_showing){
-        return -2;
+        return int(WindowRetCodes::HIDDEN);
     }
 
+    {
+        std::vector<const char*> subwindow_names(subwindow_count);
+        for(int i=0; i<subwindow_count; i++){
+            subwindow_names[i]=subwindows[i].title;
+        }
+        my_profiler.SetSubwindowsAmount(subwindow_count, subwindow_names);
+    }
+
+    AddInputEvent("ToggleProfiler", ImGuiKey_F3, Modifiers(), InputType::PRESS, &SwitchProfiler);
     Initiation();
+
+    input_server.Lock();
 
     is_showing=true;
     do
     {
+        my_profiler.StartLogic();
         is_showing=!glfwWindowShouldClose(window);
+        if(!is_showing){
+            break;
+        }
 
+        FrameLogic();
+
+        my_profiler.StartInput();
         is_minimized=ProcessInput();
 
         if(is_minimized && !is_process_minimized){
             continue;
         }
 
+        my_profiler.StartFrame();
         ImGui_ImplOpenGL2_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
@@ -207,18 +316,27 @@ int ACD::Window::Launch()
 
         GenerateFrame();
 
+        my_profiler.StartSubwindows();
+
         for(int i=0; i<subwindow_count; i++){
             if(subwindows[i].is_open==nullptr){
-                GenerateSubwindows(subwindows[i].title.c_str(), subwindows[i].is_open, subwindows[i].flags, subwindows[i].ptr);
+                GenerateSubwindows(subwindows[i].title, subwindows[i].is_open, subwindows[i].flags, subwindows[i].ptr);
             }
             else{
                 if((*subwindows[i].is_open)){
-                    GenerateSubwindows(subwindows[i].title.c_str(), subwindows[i].is_open, subwindows[i].flags, subwindows[i].ptr);
+                    GenerateSubwindows(subwindows[i].title, subwindows[i].is_open, subwindows[i].flags, subwindows[i].ptr);
                 }
             }
+            my_profiler.EndSubwindow(i);
             
         }
 
+        my_profiler.EndSubwindows();
+
+        if(is_show_profiler){
+            my_profiler.Show(&is_show_profiler);
+        }
+        
         if(is_showing){
             RenderFrame();
         }
@@ -228,15 +346,16 @@ int ACD::Window::Launch()
 
     ImGui_ImplOpenGL2_Shutdown();
     ImGui_ImplGlfw_Shutdown();
+    ImPlot::DestroyContext();
     ImGui::DestroyContext();
 
     glfwDestroyWindow(window);
     glfwTerminate();
 
-    return 0;
+    return int(WindowRetCodes::SUCCESS);
 }
 
-int ACD::Window::AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
+int ACD::Window::AddSubwindow(const char* title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
 {
     SubWindow* buffer=new SubWindow[subwindow_count+1];
 
@@ -262,35 +381,59 @@ int ACD::Window::AddSubwindow(std::string title, bool* open_flag, ImGuiWindowFla
     subwindows=buffer;
     subwindow_count++;
     
+    return int(WindowRetCodes::SUCCESS);
+}
+
+int ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, Modifiers modifiers, InputType type, InputEventResult(*callback)(void* owner), const char* group_name)
+{   
+    InputEvent event;
+    InputCalback input_calback;
+    event.display_name=event_name;
+    event.key_id=key;
+    event.modifiers=modifiers;
+    event.type=type;
+    event.id=registered_clabacks_amount;
+    input_calback.ptr_internal=callback;
+    input_calback.ptr_external=nullptr;
+    input_calback.mode=InputCallbackType::INTERNAL;
+    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount);
+    int result=input_server.AddEvent(event, group_name);
     return 0;
+}
+
+int ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, Modifiers modifiers, InputType type, InputEventResult (*callback)(), const char* group_name)
+{
+    InputEvent event;
+    InputCalback input_calback;
+    event.display_name=event_name;
+    event.key_id=key;
+    event.modifiers=modifiers;
+    event.type=type;
+    event.id=registered_clabacks_amount;
+    input_calback.ptr_internal=nullptr;
+    input_calback.ptr_external=callback;
+    input_calback.mode=InputCallbackType::EXTERNAL;
+    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount);
+    int result=input_server.AddEvent(event, group_name);
+    return 0;
+}
+
+int ACD::Window::AddInputGroup(const char* group_name)
+{
+    return input_server.AddGroup(group_name);
 }
 
 ACD::Window::~Window()
 {
     if(subwindows!=nullptr){
         delete [] subwindows;
+        subwindows=nullptr;
+    }
+
+    if(registered_clabacks!=nullptr){
+        delete [] registered_clabacks;
+        registered_clabacks=nullptr;
     }
     
 }
 
-ACD::Window ACD::Window::operator=(const Window &origin)
-{
-    if(this == &origin){
-       return *this;
-    }
-    this->window=origin.window;
-    this->io=origin.io;
-    this->style=origin.style;
-    this->clear_color=origin.clear_color;
-    this->subwindow_count=origin.subwindow_count;
-    this->is_setedup=origin.is_setedup;
-    this->choosed_ui_style=origin.choosed_ui_style;
-    this->is_showing=origin.is_showing;
-
-    this->subwindows=new SubWindow[subwindow_count];
-    for(int i=0; i<subwindow_count; i++){
-        this->subwindows[i]=origin.subwindows[i];
-    }
-
-    return *this;
-}
