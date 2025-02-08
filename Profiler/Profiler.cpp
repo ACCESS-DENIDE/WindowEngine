@@ -19,6 +19,8 @@ ACD::Profiler::Profiler()
     subwindows_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
     halt_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
 
+    allocated_size=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+
     for (int i = 0; i < PLOT_TIMEPLINE_SIZE; i++)
     {
         plot_x_value[i]=0-i;
@@ -28,8 +30,13 @@ ACD::Profiler::Profiler()
 
     subwindows_names_char=nullptr;
 
-    timeline_zoom_x=PLOT_TIMEPLINE_SIZE;
-    timeline_zoom_y=((1000.0f / TARGET_FPS)*2);
+    max_memory=float(ACD::GetAllocatedSize())/(1048576);
+
+    frametime_zoom_x=100;
+    frametime_zoom_y=100;
+
+    memory_zoom_x=100;
+    memory_zoom_y=100;
 
     show_imgui_profiler=false;
 
@@ -58,18 +65,18 @@ ACD::Profiler::Profiler(const Profiler &origin)
     subwindows_names_char=nullptr;
 
     if(origin.subwindows_amount>0){
-        subwindows_names_char=new const char*[origin.subwindows_amount];
+        subwindows_names_char=new("Subwindow name holder (Profiler)") const char*[origin.subwindows_amount];
         for(int i=0; i<origin.subwindows_amount; i++){
             subwindows_names_char[i]=origin.subwindows_names_char[i];
         }
     }
 
-    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount);
+    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount, "Copied subwindow names (Profiler)");
 
     this->is_ready=origin.is_ready;
     
-    timeline_zoom_x=origin.timeline_zoom_x;
-    timeline_zoom_y=origin.timeline_zoom_y;
+    frametime_zoom_x=origin.frametime_zoom_x;
+    frametime_zoom_y=origin.frametime_zoom_y;
 
     
     this->show_imgui_profiler=origin.show_imgui_profiler;
@@ -102,7 +109,7 @@ ACD::Profiler &ACD::Profiler::operator=(const Profiler &origin)
     subwindows_names_char=nullptr;
 
     if(origin.subwindows_amount>0){
-        subwindows_names_char=new const char*[origin.subwindows_amount];
+        subwindows_names_char=new("Subwindow name holder (Profiler)") const char*[origin.subwindows_amount];
         for(int i=0; i<origin.subwindows_amount; i++){
             subwindows_names_char[i]=origin.subwindows_names_char[i];
         }
@@ -112,13 +119,13 @@ ACD::Profiler &ACD::Profiler::operator=(const Profiler &origin)
         delete[] this->subwindow_each_time;
         this->subwindow_each_time=nullptr;
     }
-    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount);
+    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount, "Copied subwindow names (profiler)");
 
     this->is_ready=origin.is_ready;
 
 
-    timeline_zoom_x=origin.timeline_zoom_x;
-    timeline_zoom_y=origin.timeline_zoom_y;
+    frametime_zoom_x=origin.frametime_zoom_x;
+    frametime_zoom_y=origin.frametime_zoom_y;
 
     this->show_imgui_profiler=origin.show_imgui_profiler;
 
@@ -131,7 +138,7 @@ void ACD::Profiler::SetSubwindowsAmount(unsigned int new_amount, std::vector<con
         delete[] subwindow_each_time;
     }
 
-    subwindow_each_time=new float[new_amount];
+    subwindow_each_time=new("Subwindow frame times") float[new_amount];
     subwindows_amount=new_amount;
 
     for (int i = 0; i < subwindows_amount; i++)
@@ -141,7 +148,7 @@ void ACD::Profiler::SetSubwindowsAmount(unsigned int new_amount, std::vector<con
 
     is_ready=true;
     
-    subwindows_names_char=new const char*[subwindows_amount];
+    subwindows_names_char=new("Subwindow names (Profiler)") const char*[subwindows_amount];
 
     for (int i = 0; i < subwindows_amount; i++)
     {
@@ -240,7 +247,9 @@ int ACD::Profiler::EndSubwindows()
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
-    subwindow_each_time[subwindows_amount-1]=(float)(entry_stamp-time_stamp)/1000.0f;
+    if(subwindows_amount>0){
+        subwindow_each_time[subwindows_amount-1]=(float)(entry_stamp-time_stamp)/1000.0f;
+    }
     time_stamp=entry_stamp;
 
     subwindow_total_time=entry_stamp-additional_time_stamp;
@@ -250,38 +259,41 @@ int ACD::Profiler::EndSubwindows()
 
 void ACD::Profiler::Show(bool *p_open)
 {
+    int total_time=logic_time+input_time+frame_time+subwindow_total_time+halt_time;
+        
+    float fixed_logic_time=(float)logic_time/1000.0f;
+    float fixed_input_time=(float)input_time/1000.0f;
+    float fixed_frame_time=(float)frame_time/1000.0f;
+    float fixed_subwindow_time=(float)subwindow_total_time/1000.0f;
+    float fixed_halt_time=(float)halt_time/1000.0f;
+    float fixed_total_time=float(total_time)/1000.0f;
+
+    logic_timeline.AddData(fixed_logic_time);
+    input_timeline.AddData(fixed_input_time);
+    frame_timeline.AddData(fixed_frame_time);
+    subwindows_timeline.AddData(fixed_subwindow_time);
+    halt_timeline.AddData(fixed_halt_time);
+    allocated_size.AddData(float(GetAllocatedSize())/(1048576));
+
     ImGui::Begin("Profiler", p_open);
     if (ImGui::CollapsingHeader("Time"))
     {
         
-        int total_time=logic_time+input_time+frame_time+subwindow_total_time+halt_time;
         
-        float fixed_logic_time=(float)logic_time/1000.0f;
-        float fixed_input_time=(float)input_time/1000.0f;
-        float fixed_frame_time=(float)frame_time/1000.0f;
-        float fixed_subwindow_time=(float)subwindow_total_time/1000.0f;
-        float fixed_halt_time=(float)halt_time/1000.0f;
-        float fixed_total_time=float(total_time)/1000.0f;
-
-        logic_timeline.AddData(fixed_logic_time);
-        input_timeline.AddData(fixed_input_time);
-        frame_timeline.AddData(fixed_frame_time);
-        subwindows_timeline.AddData(fixed_subwindow_time);
-        halt_timeline.AddData(fixed_halt_time);
 
         if(ImPlot::BeginPlot("##Time")){
             ImPlot::SetupAxes("T-frames", "Frametime", 0, 0);
-            ImPlot::SetupAxisLimits(ImAxis_X1, -timeline_zoom_x+1, 0, ImGuiCond_Always);
-            ImPlot::SetupAxisLimits(ImAxis_Y1, 0, timeline_zoom_y, ImGuiCond_Always);
-            ImPlot::PlotLine("Logic", plot_x_value, logic_timeline.GetData(), timeline_zoom_x);
-            ImPlot::PlotLine("Input", plot_x_value, input_timeline.GetData(), timeline_zoom_x);
-            ImPlot::PlotLine("Frame", plot_x_value, frame_timeline.GetData(), timeline_zoom_x);
-            ImPlot::PlotLine("Subwindows", plot_x_value, subwindows_timeline.GetData(), timeline_zoom_x);
-            ImPlot::PlotLine("Halt", plot_x_value, halt_timeline.GetData(), timeline_zoom_x);
+            ImPlot::SetupAxisLimits(ImAxis_X1, -((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE)+1, 0, ImGuiCond_Always);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0, (frametime_zoom_y/100.0)*((1000.0f / TARGET_FPS)*2), ImGuiCond_Always);
+            ImPlot::PlotLine("Logic", plot_x_value, logic_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Input", plot_x_value, input_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Frame", plot_x_value, frame_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Subwindows", plot_x_value, subwindows_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Halt", plot_x_value, halt_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
             ImPlot::EndPlot();
         }
-        ImGui::SliderInt("Timeline Size X (frames)", &timeline_zoom_x, 10, PLOT_TIMEPLINE_SIZE);
-        ImGui::SliderInt("Timeline Size Y (msec)", &timeline_zoom_y, 1, ((1000.0f / TARGET_FPS)*2));
+        ImGui::SliderInt("Frametime Zoom X", &frametime_zoom_x, 1, 100);
+        ImGui::SliderInt("Frametime Zoom Y", &frametime_zoom_y, 1, 100);
         
 
         ImGui::Text("Logic: %f ms", fixed_logic_time);
@@ -314,6 +326,62 @@ void ACD::Profiler::Show(bool *p_open)
         }
 
     }
+
+    if (ImGui::CollapsingHeader("Memory"))
+    {
+
+
+        if(max_memory<float(GetAllocatedSize())/(1048576)){
+            max_memory=float(GetAllocatedSize())/(1048576);
+        }
+
+        if(ImPlot::BeginPlot("##Memory usage")){
+            ImPlot::SetupAxes("Time", "Allocated memory", 0, 0);
+            ImPlot::SetupAxisLimits(ImAxis_X1, 0, -((memory_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE)+1, ImGuiCond_Always);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0, ((memory_zoom_y/100.0)*(max_memory*1.5)), ImGuiCond_Always);
+            ImPlot::PlotLine("Allocated memory", plot_x_value, allocated_size.GetData(), ((memory_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::EndPlot();
+        }
+
+        ImGui::SliderInt("Memory Zoom X", &memory_zoom_x, 1, 100);
+        ImGui::SliderInt("Memory Zoom Y", &memory_zoom_y, 1, 100);
+        ImGui::Text("Allocated memory: %.2f MB", float(GetAllocatedSize())/(1048576));
+        ImGui::Text("Max allocated memory: %.2f. MB", max_memory);
+
+        if(ImGui::TreeNode("Allocated pointers")){
+            static bool hide_untagged;
+            ImGui::Checkbox("Hide untagged", &hide_untagged);
+            ACD::Chain* pointers=ACD::GetAllocatedPointers();
+            const char* tag=nullptr;
+            size_t ptr_size=0;
+            void* ptr=nullptr;
+
+            ImGui::BeginChild("ChildR", ImVec2(0, 260), ImGuiChildFlags_Borders);
+            if (ImGui::BeginTable("Pointers", 1, ImGuiTableFlags_Resizable | ImGuiTableFlags_NoSavedSettings))
+            {
+
+                while(pointers->IsValid()){
+
+                    pointers->GetData(&tag, &ptr_size, &ptr);
+                    pointers=pointers->GetNext();
+                    if(std::strcmp("Tag_Not_provided", tag)==0 && hide_untagged){
+                        continue;
+                    }
+                    ImGui::TableNextColumn();
+                    ImGui::Text("%s - %lu (%p)", tag, ptr_size, ptr);
+
+                }
+                ImGui::EndTable();
+            }
+            ImGui::EndChild();
+            
+            ImGui::TreePop();
+        }
+
+    }
+
+
+
     if(ImGui::Button("Show ImGui Profiler")){
         show_imgui_profiler=!show_imgui_profiler;
     }

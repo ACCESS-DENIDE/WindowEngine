@@ -5,7 +5,7 @@
 #include "../../ImGui/imgui/imgui.h"
 #include "../../ImGui/backend/imgui_impl_glfw.h"
 #include "../../ImGui/backend/imgui_impl_opengl2.h"
-#include "../../ImGui/GLFW/glfw3.h"
+#include "../../ImGui/GLFW/Source/include/GLFW/glfw3.h"
 
 #include "../InputServer/InputServer.hpp"
 
@@ -13,7 +13,7 @@
 
 #include "../../Profiler/Profiler.hpp"
 
-#define IS_SHOW_DEMOWINDOW true
+#define IS_SHOW_DEMOWINDOW false
 #define DEFAULT_BACKGROUND_COLOR ImVec4(0.45f, 0.55f, 0.60f, 1.00f)
 
 #define DEFAULT_DIMENSINOS ImVec2(1280, 720)

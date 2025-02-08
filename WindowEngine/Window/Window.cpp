@@ -67,7 +67,7 @@ int ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UI
     input_server=InputServer(io);
 
     my_profiler=Profiler();
-    is_show_profiler=true;
+    is_show_profiler=false;
 
     registered_clabacks=nullptr;
     registered_clabacks_amount=0;
@@ -99,8 +99,8 @@ ACD::Window::Window(const Window &origin)
     this->registered_clabacks=nullptr;
     this->subwindows=nullptr;
 
-    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount);
-    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count);
+    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount, "Copied callbacks");
+    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count, "Copied subwindows");
 
 }
 
@@ -135,8 +135,8 @@ ACD::Window ACD::Window::operator=(const Window &origin)
         this->subwindows=nullptr;
     }
 
-    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount);
-    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count);
+    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount, "Copied callbacks");
+    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count, "Copied subwindows (Window)");
 
     return *this;
 }
@@ -357,7 +357,7 @@ int ACD::Window::Launch()
 
 int ACD::Window::AddSubwindow(const char* title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
 {
-    SubWindow* buffer=new SubWindow[subwindow_count+1];
+    SubWindow* buffer=new("Subwindow list") SubWindow[subwindow_count+1];
 
     for (int i = 0; i < subwindow_count; i++)
     {
@@ -396,7 +396,7 @@ int ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, Modifiers m
     input_calback.ptr_internal=callback;
     input_calback.ptr_external=nullptr;
     input_calback.mode=InputCallbackType::INTERNAL;
-    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount);
+    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
     int result=input_server.AddEvent(event, group_name);
     return 0;
 }
@@ -413,7 +413,7 @@ int ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, Modifiers m
     input_calback.ptr_internal=nullptr;
     input_calback.ptr_external=callback;
     input_calback.mode=InputCallbackType::EXTERNAL;
-    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount);
+    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
     int result=input_server.AddEvent(event, group_name);
     return 0;
 }

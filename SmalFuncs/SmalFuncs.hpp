@@ -13,12 +13,12 @@
 namespace ACD{
 
     template<typename ptr_type>
-    void CopyPtr(const ptr_type*const source, const unsigned int source_size, ptr_type** target, unsigned int* target_size_var){
-        if(*target!=nullptr){
+    void CopyPtr(const ptr_type*const source, const unsigned int source_size, ptr_type** target, unsigned int* target_size_var, const char * tag){
+        if((*target)!=nullptr){
             s_log.Log("Target is not nullptr, deleting target before copying.", LoggingLevel::CRIT, "ACD::CopyPtr");
             return;
         }
-        (*target)=new ptr_type[source_size];
+        (*target)=new(tag) ptr_type[source_size];
         (*target_size_var)=source_size;
         for(long i=0; i<source_size; i++){
             (*target)[i]=source[i];
@@ -44,8 +44,8 @@ namespace ACD{
             }
         }
 
-        arr_type *left=new arr_type[left_size];
-        arr_type *right=new arr_type[right_size];
+        arr_type *left=new("Binary search left") arr_type[left_size];
+        arr_type *right=new("Binary search right") arr_type[right_size];
 
         for(int i=0; i<left_size; i++){
             left[i]=arr[i];
@@ -103,7 +103,7 @@ namespace ACD{
             data_type* data;
             unsigned int data_size;
             void Setup(unsigned int initial_size){
-                data=new data_type[initial_size];
+                data=new("Timeline data") data_type[initial_size];
                 data_size=initial_size;
                 for(int i=0; i<data_size; i++){
                     data[i]=0;
@@ -128,7 +128,7 @@ namespace ACD{
                     delete[] data;
                 }
                 data=nullptr;
-                CopyPtr(origin.data, origin.data_size, &data, &data_size);
+                CopyPtr(origin.data, origin.data_size, &data, &data_size, "copied timeline data");
                 return *this;
             }
             void AddData(data_type new_data){
@@ -147,12 +147,12 @@ namespace ACD{
             };
     };
 
-    void Strcopy(const char* source, char** dest);
+    void Strcopy(const char* source, char** dest, const char* tag);
 
     template<typename arr_type>
-    void AppendArray(arr_type** arr, arr_type value, unsigned int *arr_size){
+    void AppendArray(arr_type** arr, arr_type value, unsigned int *arr_size, const char * tag){
 
-        arr_type* temp=new arr_type[*arr_size+1];
+        arr_type* temp=new(tag) arr_type[*arr_size+1];
         for(int i=0; i<*arr_size; i++){
             temp[i]=arr[0][i];
         }

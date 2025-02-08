@@ -9,7 +9,7 @@
 #include "../../ImGui/imgui/imgui.h"
 #include "../../ImGui/backend/imgui_impl_glfw.h"
 #include "../../ImGui/backend/imgui_impl_opengl2.h"
-#include "../../ImGui/GLFW/glfw3.h"
+#include "../../ImGui/GLFW/Source/include/GLFW/glfw3.h"
 
 #include "../../SimpleLogger/SimpleLogger.hpp"
 

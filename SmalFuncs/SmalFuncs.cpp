@@ -1,6 +1,6 @@
 #include "SmalFuncs.hpp"
 
-void ACD::Strcopy(const char *source, char **dest)
+void ACD::Strcopy(const char *source, char **dest, const char * tag)
 {
     if((*dest)!=nullptr){
         s_log.Log("Target is not nullptr, deleting target before copying.", LoggingLevel::CRIT, "ACD::CopyPtr");
@@ -16,7 +16,7 @@ void ACD::Strcopy(const char *source, char **dest)
         cou++;
     }while(source[cou]!='\0');
     cou++;
-    (*dest)=new char[cou];
+    (*dest)=new(tag) char[cou];
     for(int i=0; i<=cou; i++){
         dest[0][i]=source[i];
     }

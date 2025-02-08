@@ -43,12 +43,12 @@ int ACD::InputServer::AddSystemEvent(InputEvent event)
     
     if(system_group.events_amount==0){
         system_group.events_amount=1;
-        system_group.events=new InputEvent[system_group.events_amount];
+        system_group.events=new("System event") InputEvent[system_group.events_amount];
         system_group.events[0]=event;
         return int(InputServerRetCodes::SUCCESS);
     }
 
-    InputEvent* temp=new InputEvent[system_group.events_amount+1];
+    InputEvent* temp=new("System events") InputEvent[system_group.events_amount+1];
     for(int i=0; i<system_group.events_amount; i++){
         temp[i]=system_group.events[i];
     }
@@ -155,7 +155,7 @@ ACD::InputServer::InputServer(const InputServer &origin)
         temp.events=nullptr;
 
         
-        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount);
+        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount, "Copied system events");
 
         this->groups.insert(std::pair<const char*, InputGroup> (it->first, temp));
         if(active_group_id==it->second.id){
@@ -167,7 +167,7 @@ ACD::InputServer::InputServer(const InputServer &origin)
 
     this->system_group.events_amount=origin.system_group.events_amount;
     this->system_group.events=nullptr;
-    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount);
+    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount, "Copied system events");
     this->system_group.id=origin.system_group.id;
 
     this->last_mouse_pos=origin.last_mouse_pos;
@@ -218,7 +218,7 @@ ACD::InputServer ACD::InputServer::operator=(const InputServer &origin)
         temp.events=nullptr;
 
         
-        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount);
+        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount, "Copied group events");
 
         this->groups.insert(std::pair<const char*, InputGroup> (it->first, temp));
         if(active_group_id==it->second.id){
@@ -233,7 +233,7 @@ ACD::InputServer ACD::InputServer::operator=(const InputServer &origin)
         delete [] this->system_group.events;
         this->system_group.events=nullptr;
     }
-    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount);
+    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount, "Copied system events");
     this->system_group.id=origin.system_group.id;
 
     this->last_mouse_pos=origin.last_mouse_pos;
@@ -294,7 +294,7 @@ int ACD::InputServer::PollInputs(int** events, int* events_amount)
     last_frame_keys_amount=this_frame_keys_amount;
 
     *events_amount=temp_events.size();
-    (*events)=new int[*events_amount];
+    (*events)=new("Hited input events") int[*events_amount];
     for(int i=0; i<*events_amount; i++){
         events[0][i]=temp_events[i];
     }
@@ -402,12 +402,12 @@ int ACD::InputServer::AddEvent(InputEvent event, const char* group_name)
 
     if(groups[group_name].events_amount==0){
         groups[group_name].events_amount=1;
-        groups[group_name].events=new InputEvent[groups[group_name].events_amount];
+        groups[group_name].events=new("Group input event") InputEvent[groups[group_name].events_amount];
         groups[group_name].events[0]=event;
         return int(InputServerRetCodes::SUCCESS);
     }
 
-    InputEvent* temp=new InputEvent[groups[group_name].events_amount+1];
+    InputEvent* temp=new("Group input events") InputEvent[groups[group_name].events_amount+1];
     for(int i=0; i<groups[group_name].events_amount; i++){
         temp[i]=groups[group_name].events[i];
     }

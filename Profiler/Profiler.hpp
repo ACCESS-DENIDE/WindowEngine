@@ -41,14 +41,21 @@ namespace ACD{
             DataTimeline<float> subwindows_timeline;
             DataTimeline<float> halt_timeline;
 
+            DataTimeline<float> allocated_size;
+
             float plot_x_value[PLOT_TIMEPLINE_SIZE];
             const char** subwindows_names_char;
 
             float* subwindow_each_time;
             unsigned int subwindows_amount;
 
-            int timeline_zoom_x;
-            int timeline_zoom_y;
+            int frametime_zoom_x;
+            int frametime_zoom_y;
+
+            int memory_zoom_x;
+            int memory_zoom_y;
+
+            float max_memory;
 
             bool is_ready;
             bool show_imgui_profiler;

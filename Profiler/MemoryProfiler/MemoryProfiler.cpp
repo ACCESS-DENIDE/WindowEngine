@@ -175,34 +175,70 @@ size_t ACD::GetAllocatedSize()
     return allocated_size;
 }
 
+bool ACD::LogLeaks()
+{
+    Chain* ptrs=GetAllocatedPointers();
+    size_t untagged_cou=0;
+    size_t tagged_cou=0;
 
-
-void* operator new(size_t size, char const* label){
-    if (size == 0){
-        size=1;
-    }
+    const char* tag=nullptr;
+    size_t ptr_size=0;
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size+sizeof(size_t)))){
+    while(ptrs->IsValid()){
+
+        ptrs->GetData(&tag, &ptr_size, &ptr);
+        ptrs=ptrs->GetNext();
+        if(std::strcmp(tag_not_given, tag)==0){
+            untagged_cou+=ptr_size;
+            continue;
+        }
+
+        ACD::s_log.Log("Unallocated:" + std::string(tag), ACD::LoggingLevel::CRIT, "Heap");
+        tagged_cou+=ptr_size;
+
+    }
+
+    if(untagged_cou==0 && tagged_cou==0){
+        ACD::s_log.Log("No leaks detected", ACD::LoggingLevel::WARN, "Heap");
+        return false;
+    }
+
+    ACD::s_log.Log("Total tagged objects: "+std::to_string(tagged_cou), ACD::LoggingLevel::CRIT, "Heap");
+    ACD::s_log.Log("Total untagged objects: "+std::to_string(untagged_cou), ACD::LoggingLevel::CRIT, "Heap");
+
+    return true;
+
+}
+
+#ifndef DISABLE_SPECIAL_ALLOCATORS
+
+void* operator new(size_t size, char const* label)
+{
+    if(size==0){
+        size++;
+    }
+
+    void* ptr=nullptr;
+    if(!(ptr=std::malloc(size))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size+sizeof(size_t);
+    allocated_size+=size;
 
-    size_t* ptr_size=(size_t*)ptr;
-    ptr_size[0]=size;
-    ptr=(void*)(ptr_size+1);
 
     if(STORE_PTR_DATA){
         ptr_chain.Add(ptr, label, size, true);
     }
-
+    
     return ptr;
 };
 
-void* operator new [](size_t size, char const* label){
-    if (size == 0){
-        size=1;
+void* operator new [](size_t size, char const* label)
+{
+    if(size==0){
+        size++;
     }
+
     void* ptr=nullptr;
     if(!(ptr=std::malloc(size+sizeof(size_t)))){
         throw std::bad_alloc{};
@@ -224,19 +260,17 @@ void* operator new [](size_t size, char const* label){
 
 void *operator new(std::size_t size)
 {
-    if (size == 0){
-        size=1;
+    if(size==0){
+        size++;
     }
+
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size+sizeof(size_t)))){
+    if(!(ptr=std::malloc(size))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size+sizeof(size_t);
+    allocated_size+=size;
 
-    size_t* ptr_size=(size_t*)ptr;
-    ptr_size[0]=size;
-    ptr=(void*)(ptr_size+1);
 
     if(STORE_PTR_DATA){
         ptr_chain.Add(ptr, tag_not_given, size, false);
@@ -247,9 +281,10 @@ void *operator new(std::size_t size)
 
 void *operator new[](std::size_t size)
 {
-    if (size == 0){
-        size=1;
+    if(size==0){
+        size++;
     }
+
     void* ptr=nullptr;
     if(!(ptr=std::malloc(size+sizeof(size_t)))){
         throw std::bad_alloc{};
@@ -270,15 +305,14 @@ void *operator new[](std::size_t size)
 
 
 
-void operator delete(void *ptr) noexcept
+void operator delete(void *ptr, size_t size) noexcept
 {
     if(STORE_PTR_DATA){  
         ptr_chain.Remove(ptr);
     }
 
-    size_t* ptr_size=(size_t*)ptr;
-    allocated_size-=ptr_size[-1]+sizeof(size_t);
-    ptr=(void*)(ptr_size-1);
+    allocated_size-=size;
+    
 
     std::free(ptr);
 }
@@ -297,3 +331,5 @@ void operator delete[](void *ptr) noexcept
 
     std::free(ptr);
 }
+
+#endif

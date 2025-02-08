@@ -1,6 +1,8 @@
 #ifndef MEMORY_PROFILER_H
 #define MEMORY_PROFILER_H
 
+#define DEEP_MEMORY_PROFILING
+//#define DISABLE_SPECIAL_ALLOCATORS
 
 
 #ifndef DEEP_MEMORY_PROFILING
@@ -10,7 +12,9 @@
 #endif
 
 #include <stdlib.h>
+#include <cstring>
 #include <new>
+#include "../../SimpleLogger/SimpleLogger.hpp"
 namespace ACD
 {
     struct MemoryMeta
@@ -47,9 +51,14 @@ namespace ACD
     };
     Chain* GetAllocatedPointers();
     size_t GetAllocatedSize();
+    bool LogLeaks();
+
 
 }
 
+
+
+#ifndef DISABLE_SPECIAL_ALLOCATORS
 
 //Tagged pointers
 void* operator new(size_t size, char const* label);
@@ -60,10 +69,10 @@ void* operator new(std::size_t size);
 void* operator new[](std::size_t size);
  
 //Cleaners
-void operator delete(void* ptr) noexcept;
+void operator delete(void* ptr, size_t size) noexcept;
 void operator delete[](void* ptr) noexcept;
 
-
+#endif
 
 
 
