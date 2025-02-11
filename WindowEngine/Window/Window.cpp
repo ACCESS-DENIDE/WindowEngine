@@ -62,7 +62,7 @@ int ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UI
     subwindows=nullptr;
     is_showing=false;
     is_minimized=false;
-    is_process_minimized=false;
+    is_process_minimized=true;
 
     input_server=InputServer(io);
 
@@ -144,10 +144,11 @@ ACD::Window ACD::Window::operator=(const Window &origin)
 
 bool ACD::Window::ProcessInput()
 {
+
     glfwPollEvents();
     if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0)
     {
-        ImGui_ImplGlfw_Sleep(10);
+        //ImGui_ImplGlfw_Sleep(10);
         return true;
     }
     else{
@@ -401,6 +402,7 @@ int ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, Modifiers m
     return 0;
 }
 
+//! FIX 
 int ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, Modifiers modifiers, InputType type, InputEventResult (*callback)(), const char* group_name)
 {
     InputEvent event;
