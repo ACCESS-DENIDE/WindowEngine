@@ -1,9 +1,63 @@
 #include "InputServer.hpp"
 
-ACD::InputType ACD::InputServer::CheckInput(InputEvent &event)
+
+ACD::InputServer::Modifiers::Modifiers(bool ctrl, bool shift, bool alt, bool super)
 {
-    int is_this_frame=BinarySearch(this_frame_keys, this_frame_keys_amount, event.key_id);
-    int is_last_frame=BinarySearch(last_frame_keys, last_frame_keys_amount, event.key_id);
+        is_ctrl=ctrl;
+        is_shift=shift;
+        is_alt=alt;
+        is_super=super;
+}
+
+
+ACD::InputServer::InputEvent::InputEvent(const char* title, ImGuiKey key, unsigned int calb_id, Modifiers mods, InputType expected_type)
+{
+    id=calb_id;
+    key_id=key;
+    modifiers=mods;
+    display_name=title;
+    type=expected_type;
+
+}
+
+ACD::InputServer::InputGroup::InputGroup(const char* asigned_id, InputEvent* copied_events, unsigned int copied_amount)
+{
+    id=asigned_id;
+    events=nullptr;
+    events_amount=0;
+    if(copied_events!=nullptr){
+        PtrProcessing::CopyPtr(copied_events, copied_amount, &events, &events_amount, "Copied GroupEvents");
+    }
+}
+
+ACD::InputServer::InputGroup::InputGroup(const InputGroup& origin)
+{
+    this->id=origin.id;
+    this->events=origin.events;
+    this->events_amount=origin.events_amount;
+}
+
+
+ACD::InputServer::InputGroup ACD::InputServer::InputGroup::operator=(const ACD::InputServer::InputGroup& origin)
+{
+
+    this->id=origin.id;
+    this->events=origin.events;
+    this->events_amount=origin.events_amount;
+
+    return (*this);
+}
+
+
+
+
+
+
+
+ACD::InputServer::InputType ACD::InputServer::CheckInput(InputEvent &event)
+{
+    int is_this_frame=PtrProcessing::BinarySearch(this_frame_keys, this_frame_keys_amount, event.key_id);
+    int is_last_frame=PtrProcessing::BinarySearch(last_frame_keys, last_frame_keys_amount, event.key_id);
 
     bool modifs=true;
 
@@ -32,32 +86,18 @@ ACD::InputType ACD::InputServer::CheckInput(InputEvent &event)
     }
 }
 
-int ACD::InputServer::AddSystemEvent(InputEvent event)
+ACD::InputServer::InputServerRetCodes ACD::InputServer::AddSystemEvent(InputEvent event)
 {
     for(int i=0; i<system_group.events_amount; i++){
         if(!(strcmp(system_group.events[i].display_name, event.display_name))){
-            s_log.Log("Event " + std::string(event.display_name) + " already exists in system group", LoggingLevel::ERR, "InputServer");
-            return int(InputServerRetCodes::EVENT_ALREADY_EXISTS);
+            s_log.Log("Event " + std::string(event.display_name) + " already exists in system group", Logger::LoggingLevel::ERR, "InputServer");
+            return InputServerRetCodes::EVENT_ALREADY_EXISTS;
         }
     }
     
-    if(system_group.events_amount==0){
-        system_group.events_amount=1;
-        system_group.events=new("System event") InputEvent[system_group.events_amount];
-        system_group.events[0]=event;
-        return int(InputServerRetCodes::SUCCESS);
-    }
+    PtrProcessing::AppendArray(&(system_group.events), event, &system_group.events_amount, "System Group");
 
-    InputEvent* temp=new("System events") InputEvent[system_group.events_amount+1];
-    for(int i=0; i<system_group.events_amount; i++){
-        temp[i]=system_group.events[i];
-    }
-
-    temp[system_group.events_amount]=event;
-    system_group.events_amount++;
-    delete [] system_group.events;
-    system_group.events=temp;
-    return int(InputServerRetCodes::SUCCESS);
+    return InputServerRetCodes::SUCCESS;
 }
 
 bool IsLegacyNativeDupe(ImGuiKey) {
@@ -85,13 +125,11 @@ ACD::InputServer::InputServer()
 {
     io=nullptr;
     is_ready=false;
-    groups.clear();
+    groups=nullptr;
     active_group=nullptr;
     is_locked=false;
 
-    system_group.events_amount=0;
-    system_group.events=nullptr;
-    system_group.id=-1;
+    system_group=InputGroup("sys");
 
     last_mouse_pos=ImVec2(0, 0);
 
@@ -110,13 +148,12 @@ ACD::InputServer::InputServer(ImGuiIO *new_io)
 {
     io=new_io;
     is_ready=true;
-    groups.clear();
+    groups=new("InputServerGroups") std::map<const char*, InputGroup, PtrProcessing::CompareStrings>;
+    groups->clear();
     active_group=nullptr;
     is_locked=false;
 
-    system_group.events_amount=0;
-    system_group.events=nullptr;
-    system_group.id=-1;
+    system_group=InputGroup("sys");
     
     last_mouse_pos=ImVec2(0, 0);
 
@@ -134,41 +171,18 @@ ACD::InputServer::InputServer(ImGuiIO *new_io)
 
 ACD::InputServer::InputServer(const InputServer &origin)
 {   
-    int active_group_id;
     this->io=origin.io;
     this->is_ready=origin.is_ready;
-    if(origin.active_group==nullptr){
-        this->active_group=nullptr;
-        active_group_id=-1;
-    }
-    else{
-        active_group_id=origin.active_group->id;
-    }
     this->is_locked=origin.is_locked;
 
     
-
-    for(std::map<const char *, InputGroup>::const_iterator it = origin.groups.begin(); it!=origin.groups.end(); it++){
-        InputGroup temp;
-        InputGroup source=it->second;
-        temp.id=source.id;
-        temp.events=nullptr;
-
-        
-        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount, "Copied system events");
-
-        this->groups.insert(std::pair<const char*, InputGroup> (it->first, temp));
-        if(active_group_id==it->second.id){
-            this->active_group=&this->groups.end()->second;
-        }
-    }
+    this->groups=origin.groups;
+    this->active_group=origin.active_group;
 
 
 
-    this->system_group.events_amount=origin.system_group.events_amount;
-    this->system_group.events=nullptr;
-    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount, "Copied system events");
-    this->system_group.id=origin.system_group.id;
+
+    this->system_group=origin.system_group;
 
     this->last_mouse_pos=origin.last_mouse_pos;
     this->last_frame_keys_amount=origin.last_frame_keys_amount;
@@ -189,52 +203,22 @@ ACD::InputServer ACD::InputServer::operator=(const InputServer &origin)
        return *this;
     }
 
-    int active_group_id;
     this->io=origin.io;
     this->is_ready=origin.is_ready;
-    if(origin.active_group==nullptr){
-        this->active_group=nullptr;
-        active_group_id=-1;
-    }
-    else{
-        active_group_id=origin.active_group->id;
-    }
     this->is_locked=origin.is_locked;
 
-    if(this->groups.size()>0){
-        for(std::map<const char*, InputGroup>::iterator it = this->groups.begin(); it!=this->groups.end(); it++){
-            if(it->second.events!=nullptr){
-                delete [] it->second.events;
-                it->second.events=nullptr;
-            }
-        }
-        this->groups.clear();
-    }
+    if(this->groups!=nullptr){
 
-    for(std::map<const char*, InputGroup>::const_iterator it = origin.groups.begin(); it!=origin.groups.end(); it++){
-        InputGroup temp;
-        InputGroup source=it->second;
-        temp.id=source.id;
-        temp.events=nullptr;
-
-        
-        ACD::CopyPtr(source.events, source.events_amount, &temp.events, &temp.events_amount, "Copied group events");
-
-        this->groups.insert(std::pair<const char*, InputGroup> (it->first, temp));
-        if(active_group_id==it->second.id){
-            this->active_group=&this->groups.end()->second;
-        }
+        delete groups;
     }
 
 
+    this->groups=origin.groups;
+    this->active_group=origin.active_group;
 
-    this->system_group.events_amount=origin.system_group.events_amount;
-    if(system_group.events!=nullptr){
-        delete [] this->system_group.events;
-        this->system_group.events=nullptr;
-    }
-    ACD::CopyPtr(origin.system_group.events, origin.system_group.events_amount, &this->system_group.events, &this->system_group.events_amount, "Copied system events");
-    this->system_group.id=origin.system_group.id;
+
+
+    this->system_group=origin.system_group;
 
     this->last_mouse_pos=origin.last_mouse_pos;
     this->last_frame_keys_amount=origin.last_frame_keys_amount;
@@ -250,12 +234,12 @@ ACD::InputServer ACD::InputServer::operator=(const InputServer &origin)
     return *this;
 }
 
-int ACD::InputServer::PollInputs(int** events, int* events_amount)
+ACD::InputServer::InputServerRetCodes ACD::InputServer::PollInputs(int** events, int* events_amount)
 {   
     
     if(is_ready==false){
-        s_log.Log("InputServer is not ready", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::INPUT_SERVER_NOT_READY);
+        s_log.Log("InputServer is not ready", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::INPUT_SERVER_NOT_READY;
     }
 
     ReadInputs();
@@ -264,8 +248,8 @@ int ACD::InputServer::PollInputs(int** events, int* events_amount)
     temp_events.reserve(10);
 
     if((*events)!=nullptr){
-        s_log.Log("Events array is not null", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::NOT_NULL_PTR);
+        s_log.Log("Events array is not null", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::NOT_NULL_PTR;
     }
 
     for(int i=0; i<system_group.events_amount; i++){
@@ -300,9 +284,9 @@ int ACD::InputServer::PollInputs(int** events, int* events_amount)
     }
 
     if(active_group==nullptr){
-        return int(InputServerRetCodes::NO_ACTIVE_GROUP);
+        return InputServerRetCodes::NO_ACTIVE_GROUP;
     }
-    return int(InputServerRetCodes::SUCCESS);
+    return InputServerRetCodes::SUCCESS;
     
 }
 
@@ -334,94 +318,89 @@ ImVec2 ACD::InputServer::GetMouseDelta()
 void ACD::InputServer::Lock()
 {
     is_locked=true;
-    if(groups.size()==0){
-        s_log.Log("InputServer has no groups", LoggingLevel::ERR, "InputServer");
+    if(groups->size()==0){
+        s_log.Log("InputServer has no groups", Logger::LoggingLevel::ERR, "InputServer");
     }
 }
 
-int ACD::InputServer::AddGroup(const char* name)
+ACD::InputServer::InputServerRetCodes ACD::InputServer::AddGroup(const char* name)
 {
     if(is_locked==true){
-        s_log.Log("InputServer is locked", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::INPUT_SERVER_LOCKED);
+        s_log.Log("InputServer is locked", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::INPUT_SERVER_LOCKED;
     }
 
-    if(name==""){
-        s_log.Log("Group name cannot be empty", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::EMPTY_GROUP_NAME);
+    if(PtrProcessing::CompareStrings::FullCompare(name, "")){
+        s_log.Log("Group name cannot be empty", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::EMPTY_GROUP_NAME;
     }
 
-    if(groups.find(name)!=groups.end()){
-        s_log.Log("Group " + std::string(name) + "  already exists", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::GROUP_ALREADY_EXISTS);
+    if(groups->find(name)!=groups->end()){
+        s_log.Log("Group " + std::string(name) + "  already exists", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::GROUP_ALREADY_EXISTS;
     }
 
-    InputGroup temp;
-    temp.id=groups.size();
-    temp.events_amount=0;
-    temp.events=nullptr;
+    (*groups)[name]=InputGroup(name);
 
-    groups.insert(std::pair<const char *, InputGroup> (name, temp));
-
-    return int(InputServerRetCodes::SUCCESS);
+    return InputServerRetCodes::SUCCESS;
 }
 
-int ACD::InputServer::SwitchGroup(const char *new_group_name)
+ACD::InputServer::InputServerRetCodes ACD::InputServer::SwitchGroup(const char *new_group_name)
 {
-    if(groups.find(new_group_name)==groups.end()){
-        s_log.Log("Group " + std::string(new_group_name) + " does not exist, switch failed", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::GROUP_NOT_FOUND);
+    if(groups->find(new_group_name)==groups->end()){
+        s_log.Log("Group " + std::string(new_group_name) + " does not exist, switch failed", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::GROUP_NOT_FOUND;
     }
 
-    active_group=&groups[new_group_name];
-    return int(InputServerRetCodes::SUCCESS);
+    active_group=&((*groups)[new_group_name]);
+    return InputServerRetCodes::SUCCESS;
 }
 
-int ACD::InputServer::AddEvent(InputEvent event, const char* group_name)
+ACD::InputServer::InputServerRetCodes ACD::InputServer::AddEvent(InputEvent event, const char* group_name)
 {   
     if(is_locked==true){
-        s_log.Log("InputServer is locked", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::INPUT_SERVER_LOCKED);
+        s_log.Log("InputServer is locked", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::INPUT_SERVER_LOCKED;
     }
 
     if(group_name[0]=='\0'){
         return AddSystemEvent(event);
     }
 
-    if(groups.find(group_name)==groups.end()){
-        s_log.Log("Group " + std::string(group_name) + " does not exist", LoggingLevel::ERR, "InputServer");
-        return int(InputServerRetCodes::GROUP_NOT_FOUND);
+    if(groups->find(group_name)==groups->end()){
+        s_log.Log("Group " + std::string(group_name) + " does not exist", Logger::LoggingLevel::ERR, "InputServer");
+        return InputServerRetCodes::GROUP_NOT_FOUND;
     }
 
-    for(int i=0; i<groups[group_name].events_amount; i++){
-        if(!(strcmp(groups[group_name].events[i].display_name, event.display_name))){
-            s_log.Log("Event " + std::string(event.display_name) + " already exists in group " + group_name, LoggingLevel::ERR, "InputServer");
-            return int(InputServerRetCodes::EVENT_ALREADY_EXISTS);
+    for(int i=0; i<(*groups)[group_name].events_amount; i++){
+        if(!(strcmp((*groups)[group_name].events[i].display_name, event.display_name))){
+            s_log.Log("Event " + std::string(event.display_name) + " already exists in group " + group_name, Logger::LoggingLevel::ERR, "InputServer");
+            return InputServerRetCodes::EVENT_ALREADY_EXISTS;
         }
     }
 
-    if(groups[group_name].events_amount==0){
-        groups[group_name].events_amount=1;
-        groups[group_name].events=new("Group input event") InputEvent[groups[group_name].events_amount];
-        groups[group_name].events[0]=event;
-        return int(InputServerRetCodes::SUCCESS);
+    if((*groups)[group_name].events_amount==0){
+        (*groups)[group_name].events_amount=1;
+        (*groups)[group_name].events=new("Group input event") InputEvent[(*groups)[group_name].events_amount];
+        (*groups)[group_name].events[0]=event;
+        return InputServerRetCodes::SUCCESS;
     }
 
-    InputEvent* temp=new("Group input events") InputEvent[groups[group_name].events_amount+1];
-    for(int i=0; i<groups[group_name].events_amount; i++){
-        temp[i]=groups[group_name].events[i];
+    InputEvent* temp=new("Group input events") InputEvent[(*groups)[group_name].events_amount+1];
+    for(int i=0; i<(*groups)[group_name].events_amount; i++){
+        temp[i]=(*groups)[group_name].events[i];
     }
-    temp[groups[group_name].events_amount]=event;
-    groups[group_name].events_amount++;
-    delete [] groups[group_name].events;
-    groups[group_name].events=temp;
-    return int(InputServerRetCodes::SUCCESS);
+    temp[(*groups)[group_name].events_amount]=event;
+    (*groups)[group_name].events_amount++;
+    delete [] (*groups)[group_name].events;
+    (*groups)[group_name].events=temp;
+    return InputServerRetCodes::SUCCESS;
 }
 
-ACD::InputServer::~InputServer()
+void ACD::InputServer::StopInputServer()
 {
-    for(std::map<const char*, InputGroup>::const_iterator it = groups.begin(); it!=groups.end(); it++){
-    
+    for(std::map<const char*, InputGroup>::const_iterator it = groups->begin(); it!=groups->end(); it++){
+
         delete [] it->second.events;
 
     }
@@ -429,6 +408,14 @@ ACD::InputServer::~InputServer()
     if(system_group.events!=nullptr){
         delete [] system_group.events;
     }
+    (*groups).clear();
+
+    delete groups;
+}
+
+
+ACD::InputServer::~InputServer()
+{
     
 }
 

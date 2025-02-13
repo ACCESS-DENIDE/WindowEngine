@@ -13,13 +13,13 @@ ACD::Profiler::Profiler()
 
     is_ready=false;
 
-    logic_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
-    input_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
-    frame_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
-    subwindows_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
-    halt_timeline=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    logic_timeline=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    input_timeline=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    frame_timeline=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    subwindows_timeline=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    halt_timeline=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
 
-    allocated_size=ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
+    allocated_size=new ACD::DataTimeline<float>(PLOT_TIMEPLINE_SIZE);
 
     for (int i = 0; i < PLOT_TIMEPLINE_SIZE; i++)
     {
@@ -30,7 +30,7 @@ ACD::Profiler::Profiler()
 
     subwindows_names_char=nullptr;
 
-    max_memory=float(ACD::GetAllocatedSize())/(1048576);
+    max_memory=float(MemoryProfiler::GetAllocatedSize())/(1048576);
 
     frametime_zoom_x=100;
     frametime_zoom_y=100;
@@ -64,14 +64,9 @@ ACD::Profiler::Profiler(const Profiler &origin)
 
     subwindows_names_char=nullptr;
 
-    if(origin.subwindows_amount>0){
-        subwindows_names_char=new("Subwindow name holder (Profiler)") const char*[origin.subwindows_amount];
-        for(int i=0; i<origin.subwindows_amount; i++){
-            subwindows_names_char[i]=origin.subwindows_names_char[i];
-        }
-    }
+    this->subwindows_names_char=origin.subwindows_names_char;
 
-    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount, "Copied subwindow names (Profiler)");
+    this->subwindow_each_time=origin.subwindow_each_time;
 
     this->is_ready=origin.is_ready;
     
@@ -106,20 +101,9 @@ ACD::Profiler &ACD::Profiler::operator=(const Profiler &origin)
         plot_x_value[i]=0-i;
     }
 
-    subwindows_names_char=nullptr;
+    this->subwindows_names_char=origin.subwindows_names_char;
 
-    if(origin.subwindows_amount>0){
-        subwindows_names_char=new("Subwindow name holder (Profiler)") const char*[origin.subwindows_amount];
-        for(int i=0; i<origin.subwindows_amount; i++){
-            subwindows_names_char[i]=origin.subwindows_names_char[i];
-        }
-    }
-
-    if(this->subwindow_each_time!=nullptr){
-        delete[] this->subwindow_each_time;
-        this->subwindow_each_time=nullptr;
-    }
-    ACD::CopyPtr(origin.subwindow_each_time, origin.subwindows_amount, &this->subwindow_each_time, &this->subwindows_amount, "Copied subwindow names (profiler)");
+    this->subwindow_each_time=origin.subwindow_each_time;
 
     this->is_ready=origin.is_ready;
 
@@ -157,11 +141,11 @@ void ACD::Profiler::SetSubwindowsAmount(unsigned int new_amount, std::vector<con
 
 }
 
-int ACD::Profiler::StartLogic()
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::StartLogic()
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -169,14 +153,14 @@ int ACD::Profiler::StartLogic()
     halt_time=entry_stamp-time_stamp;
     time_stamp=entry_stamp;
 
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 }
 
-int ACD::Profiler::StartInput()
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::StartInput()
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -184,14 +168,14 @@ int ACD::Profiler::StartInput()
     logic_time=entry_stamp-time_stamp;
     time_stamp=entry_stamp;
 
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 }
 
-int ACD::Profiler::StartFrame()
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::StartFrame()
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -199,14 +183,14 @@ int ACD::Profiler::StartFrame()
     input_time=entry_stamp-time_stamp;
     time_stamp=entry_stamp;
 
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 }
 
-int ACD::Profiler::StartSubwindows()
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::StartSubwindows()
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -215,19 +199,19 @@ int ACD::Profiler::StartSubwindows()
     time_stamp=entry_stamp;
     additional_time_stamp=entry_stamp;
     
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 
 }
 
-int ACD::Profiler::EndSubwindow(int id)
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::EndSubwindow(int id)
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
     if(id>=subwindows_amount){
-        ACD::s_log.Log("Unknown subwindow id", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Unknown subwindow id", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -235,14 +219,14 @@ int ACD::Profiler::EndSubwindow(int id)
     subwindow_each_time[id]=(float)(entry_stamp-time_stamp)/1000.0f;
     time_stamp=entry_stamp;
 
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 }
 
-int ACD::Profiler::EndSubwindows()
+ACD::Profiler::ProfilerRetCodes ACD::Profiler::EndSubwindows()
 {
     if(!is_ready){
-        ACD::s_log.Log("Profiler is not ready", LoggingLevel::ERR, "Profiler");
-        return int(ProfilerRetCodes::PROFILER_NOT_READY);
+        ACD::s_log.Log("Profiler is not ready", Logger::LoggingLevel::ERR, "Profiler");
+        return ProfilerRetCodes::PROFILER_NOT_READY;
     }
 
     int entry_stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -254,7 +238,7 @@ int ACD::Profiler::EndSubwindows()
 
     subwindow_total_time=entry_stamp-additional_time_stamp;
     
-    return int(ProfilerRetCodes::SUCCESS);
+    return ProfilerRetCodes::OK;
 }
 
 void ACD::Profiler::Show(bool *p_open)
@@ -268,12 +252,14 @@ void ACD::Profiler::Show(bool *p_open)
     float fixed_halt_time=(float)halt_time/1000.0f;
     float fixed_total_time=float(total_time)/1000.0f;
 
-    logic_timeline.AddData(fixed_logic_time);
-    input_timeline.AddData(fixed_input_time);
-    frame_timeline.AddData(fixed_frame_time);
-    subwindows_timeline.AddData(fixed_subwindow_time);
-    halt_timeline.AddData(fixed_halt_time);
-    allocated_size.AddData(float(GetAllocatedSize())/(1048576));
+    float allocated_memory_mb=float(MemoryProfiler::GetAllocatedSize())/(1048576);
+
+    logic_timeline->AddData(fixed_logic_time);
+    input_timeline->AddData(fixed_input_time);
+    frame_timeline->AddData(fixed_frame_time);
+    subwindows_timeline->AddData(fixed_subwindow_time);
+    halt_timeline->AddData(fixed_halt_time);
+    allocated_size->AddData(allocated_memory_mb);
 
     ImGui::Begin("Profiler", p_open);
     if (ImGui::CollapsingHeader("Time"))
@@ -285,11 +271,11 @@ void ACD::Profiler::Show(bool *p_open)
             ImPlot::SetupAxes("T-frames", "Frametime", 0, 0);
             ImPlot::SetupAxisLimits(ImAxis_X1, -((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE)+1, 0, ImGuiCond_Always);
             ImPlot::SetupAxisLimits(ImAxis_Y1, 0, (frametime_zoom_y/100.0)*((1000.0f / TARGET_FPS)*2), ImGuiCond_Always);
-            ImPlot::PlotLine("Logic", plot_x_value, logic_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
-            ImPlot::PlotLine("Input", plot_x_value, input_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
-            ImPlot::PlotLine("Frame", plot_x_value, frame_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
-            ImPlot::PlotLine("Subwindows", plot_x_value, subwindows_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
-            ImPlot::PlotLine("Halt", plot_x_value, halt_timeline.GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Logic", plot_x_value, logic_timeline->GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Input", plot_x_value, input_timeline->GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Frame", plot_x_value, frame_timeline->GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Subwindows", plot_x_value, subwindows_timeline->GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Halt", plot_x_value, halt_timeline->GetData(), ((frametime_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
             ImPlot::EndPlot();
         }
         ImGui::SliderInt("Frametime Zoom X", &frametime_zoom_x, 1, 100);
@@ -322,7 +308,7 @@ void ACD::Profiler::Show(bool *p_open)
             
         }
         if((float)(total_time-halt_time)/1000.0f>(1000.0f / TARGET_FPS)){
-            s_log.Log("Frame took too long. Logic: " +std::to_string(fixed_logic_time)+ " ms, Input: " +std::to_string(fixed_input_time)+ " ms, Frame: " +std::to_string(fixed_frame_time)+ " ms, Subwindows: " +std::to_string(fixed_subwindow_time), LoggingLevel::WARN, "Profiler");
+            s_log.Log("Frame took too long. Logic: " +std::to_string(fixed_logic_time)+ " ms, Input: " +std::to_string(fixed_input_time)+ " ms, Frame: " +std::to_string(fixed_frame_time)+ " ms, Subwindows: " +std::to_string(fixed_subwindow_time), Logger::LoggingLevel::WARN, "Profiler");
         }
 
     }
@@ -331,27 +317,27 @@ void ACD::Profiler::Show(bool *p_open)
     {
 
 
-        if(max_memory<float(GetAllocatedSize())/(1048576)){
-            max_memory=float(GetAllocatedSize())/(1048576);
+        if(max_memory<allocated_memory_mb){
+            max_memory=allocated_memory_mb;
         }
 
         if(ImPlot::BeginPlot("##Memory usage")){
             ImPlot::SetupAxes("Time", "Allocated memory", 0, 0);
             ImPlot::SetupAxisLimits(ImAxis_X1, 0, -((memory_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE)+1, ImGuiCond_Always);
             ImPlot::SetupAxisLimits(ImAxis_Y1, 0, ((memory_zoom_y/100.0)*(max_memory*1.5)), ImGuiCond_Always);
-            ImPlot::PlotLine("Allocated memory", plot_x_value, allocated_size.GetData(), ((memory_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
+            ImPlot::PlotLine("Allocated memory", plot_x_value, allocated_size->GetData(), ((memory_zoom_x/100.0)*PLOT_TIMEPLINE_SIZE));
             ImPlot::EndPlot();
         }
 
         ImGui::SliderInt("Memory Zoom X", &memory_zoom_x, 1, 100);
         ImGui::SliderInt("Memory Zoom Y", &memory_zoom_y, 1, 100);
-        ImGui::Text("Allocated memory: %.2f MB", float(GetAllocatedSize())/(1048576));
+        ImGui::Text("Allocated memory: %.2f MB", allocated_memory_mb);
         ImGui::Text("Max allocated memory: %.2f. MB", max_memory);
 
         if(ImGui::TreeNode("Allocated pointers")){
             static bool hide_untagged;
             ImGui::Checkbox("Hide untagged", &hide_untagged);
-            ACD::Chain* pointers=ACD::GetAllocatedPointers();
+            MemoryProfiler::MemoryChain* pointers=MemoryProfiler::GetAllocatedPointers();
             const char* tag=nullptr;
             size_t ptr_size=0;
             void* ptr=nullptr;
@@ -393,7 +379,7 @@ void ACD::Profiler::Show(bool *p_open)
     ImGui::End();
 }
 
-ACD::Profiler::~Profiler()
+void ACD::Profiler::StopProfiler()
 {
     if(subwindow_each_time!=nullptr){
 
@@ -401,10 +387,23 @@ ACD::Profiler::~Profiler()
     }
 
     if(subwindows_names_char!=nullptr){
-        
+
         delete[] subwindows_names_char;
-        
+
     }
-    
+
+    delete logic_timeline;
+    delete frame_timeline;
+    delete subwindows_timeline;
+    delete input_timeline;
+    delete halt_timeline;
+
+    delete allocated_size;
+
+}
+
+
+ACD::Profiler::~Profiler()
+{
 
 }

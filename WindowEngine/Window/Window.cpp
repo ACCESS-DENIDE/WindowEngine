@@ -1,23 +1,51 @@
 #include "Window.hpp"
 
+const char* ACD::Window::WindowDefaults::DEFAULT_TITLE="Window";
+const ImVec2 ACD::Window::WindowDefaults::DEFAULT_DIMENSINOS=ImVec2(1280, 720);
+
 
 void ACD::glfw_error_callback(int error, const char *description)
 {   
-    s_log.Log("GLFW Error ID: "+ std::to_string(error) + " Description: " + description, LoggingLevel::CRIT, "GLFW");
+    s_log.Log("GLFW Error ID: "+ std::to_string(error) + " Description: " + description, Logger::LoggingLevel::CRIT, "GLFW");
 }
 
-int ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UIStyle ui_style)
+ACD::Window::WindowRetCodes ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UIStyle ui_style, WindowManager manager)
 {
+
+    switch(manager){
+        case (Window::WindowManager::ANY):
+            glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
+            break;
+        case (Window::WindowManager::WIN_32):
+            glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WIN32);
+            break;
+        case (Window::WindowManager::WAYLAND):
+            glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WAYLAND);
+            break;
+        case (Window::WindowManager::X11):
+            glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
+            break;
+        case (Window::WindowManager::COCOA):
+            glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_COCOA);
+            break;
+        case (Window::WindowManager::UNDEF):
+            glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_NULL);
+            break;
+        default:
+            glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
+            break;
+    }
+
     glfwSetErrorCallback(glfw_error_callback);
     if (!glfwInit()){
-        s_log.Log("Failed to initialize GLFW", LoggingLevel::CRIT, "GLFW");
-        return int(WindowRetCodes::GLFW_ERROR);
+        s_log.Log("Failed to initialize GLFW", Logger::LoggingLevel::CRIT, "GLFW");
+        return WindowRetCodes::GLFW_ERROR;
     }
-        
+
     window = glfwCreateWindow(dim.x, dim.y, title, nullptr, nullptr);
     if (window == nullptr){
-            s_log.Log("Failed to create GLFW window", LoggingLevel::CRIT, "GLFW");
-        return int(WindowRetCodes::GLFW_ERROR);
+            s_log.Log("Failed to create GLFW window", Logger::LoggingLevel::CRIT, "GLFW");
+        return WindowRetCodes::GLFW_ERROR;
     }
     glfwMakeContextCurrent(window);
     glfwSwapInterval(1);
@@ -74,7 +102,7 @@ int ACD::Window::Setup(ImVec2 dim, const char *title, ImGuiConfigFlags flags, UI
 
     send_warning=true;
 
-    return int(WindowRetCodes::SUCCESS);
+    return WindowRetCodes::OK;
 }
 
 ACD::Window::Window(const Window &origin)
@@ -99,8 +127,11 @@ ACD::Window::Window(const Window &origin)
     this->registered_clabacks=nullptr;
     this->subwindows=nullptr;
 
-    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount, "Copied callbacks");
-    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count, "Copied subwindows");
+    this->subwindows=origin.subwindows;
+    this->subwindow_count=origin.subwindow_count;
+
+    this->registered_clabacks=origin.registered_clabacks;
+    this->registered_clabacks_amount=origin.registered_clabacks_amount;
 
 }
 
@@ -135,8 +166,9 @@ ACD::Window ACD::Window::operator=(const Window &origin)
         this->subwindows=nullptr;
     }
 
-    ACD::CopyPtr(origin.registered_clabacks, origin.registered_clabacks_amount, &this->registered_clabacks, &this->registered_clabacks_amount, "Copied callbacks");
-    ACD::CopyPtr(origin.subwindows, origin.subwindow_count, &this->subwindows, &this->subwindow_count, "Copied subwindows (Window)");
+
+    this->registered_clabacks=origin.registered_clabacks;
+    this->registered_clabacks_amount=origin.registered_clabacks_amount;
 
     return *this;
 }
@@ -182,12 +214,12 @@ void ACD::Window::GenerateFrame()
 }
 void ACD::Window::Initiation()
 {
-    s_log.Log("Window default initiation is not overriden", LoggingLevel::WARN, "Window");
+    s_log.Log("Window default initiation is not overriden", Logger::LoggingLevel::WARN, "Window");
 }
 void ACD::Window::FrameLogic()
 {
     if(send_warning){
-        s_log.Log("Window default logic function is not overriden", LoggingLevel::WARN, "Window");
+        s_log.Log("Window default logic function is not overriden", Logger::LoggingLevel::WARN, "Window");
         send_warning=false;
     }
 }
@@ -202,14 +234,14 @@ void ACD::Window::GenerateSubwindows(const char *sub_window_name, bool *subwindo
         case SubWindowResult::OK:
             break;
         case SubWindowResult::WARN:
-            s_log.Log("Subwindow " + std::string(sub_window_name) + " rendered with problems", LoggingLevel::WARN, "Window");
+            s_log.Log("Subwindow " + std::string(sub_window_name) + " rendered with problems", Logger::LoggingLevel::WARN, "Window");
             break;
         case SubWindowResult::CRIT:
-            s_log.Log("Subwindow " + std::string(sub_window_name) + " rendered with critical problems", LoggingLevel::CRIT, "Window");
+            s_log.Log("Subwindow " + std::string(sub_window_name) + " rendered with critical problems", Logger::LoggingLevel::CRIT, "Window");
             is_showing=false; 
             break;
         default:
-            s_log.Log("Dies of cringe (unaccessable code region accessed)", LoggingLevel::CRIT, "Window");
+            s_log.Log("Dies of cringe (unaccessable code region accessed)", Logger::LoggingLevel::CRIT, "Window");
             is_showing=false;
             break;
     }
@@ -238,12 +270,12 @@ void ACD::Window::RenderFrame()
     glfwSwapBuffers(window);
 }
 
-ACD::InputEventResult ACD::Window::SwitchProfiler(void* owner)
+ACD::InputServer::InputEventResult ACD::Window::SwitchProfiler(void* owner)
 {
     Window* owner_cnv=(Window*)owner;
     owner_cnv->is_show_profiler=!owner_cnv->is_show_profiler;
 
-    return InputEventResult::SUCCESS;
+    return InputServer::InputEventResult::SUCCESS;
 
 }
 
@@ -251,13 +283,13 @@ ACD::InputEventResult ACD::Window::SwitchProfiler(void* owner)
 ACD::Window::Window()
 {
     is_ready=false;
-    Setup(DEFAULT_DIMENSINOS, DEFAULT_TITLE, DEFAULT_FLAGS, DEFAULT_UI_STYLE);
+    Setup(Window::WindowDefaults::DEFAULT_DIMENSINOS, Window::WindowDefaults::DEFAULT_TITLE, Window::WindowDefaults::DEFAULT_FLAGS, Window::WindowDefaults::DEFAULT_UI_STYLE, Window::WindowDefaults::DEFAULT_WINDOW_MANAGER);
 }
 
-ACD::Window::Window(ImVec2 dim, const char* title, ImGuiConfigFlags flags, UIStyle ui_style)
+ACD::Window::Window(ImVec2 dim, const char* title, ImGuiConfigFlags flags, UIStyle ui_style, WindowManager manager)
 {
     is_ready=false;
-    Setup(dim, title, flags, ui_style);
+    Setup(dim, title, flags, ui_style, manager);
 }
 
 ACD::InputServer *ACD::Window::GetInputServer()
@@ -265,14 +297,14 @@ ACD::InputServer *ACD::Window::GetInputServer()
     return (&input_server);
 }
 
-int ACD::Window::Launch()
+ACD::Window::WindowRetCodes ACD::Window::Launch()
 {
     if (!is_ready){
-        return int((WindowRetCodes::NOT_READY));
+        return WindowRetCodes::NOT_READY;
     }
 
     if(is_showing){
-        return int(WindowRetCodes::HIDDEN);
+        return WindowRetCodes::HIDDEN;
     }
 
     {
@@ -283,7 +315,7 @@ int ACD::Window::Launch()
         my_profiler.SetSubwindowsAmount(subwindow_count, subwindow_names);
     }
 
-    AddInputEvent("ToggleProfiler", ImGuiKey_F3, Modifiers(), InputType::PRESS, &SwitchProfiler);
+    AddInputEvent("ToggleProfiler", ImGuiKey_F3, InputServer::Modifiers(), InputServer::InputType::PRESS, &SwitchProfiler);
     Initiation();
 
     input_server.Lock();
@@ -353,11 +385,26 @@ int ACD::Window::Launch()
     glfwDestroyWindow(window);
     glfwTerminate();
 
-    return int(WindowRetCodes::SUCCESS);
+    my_profiler.StopProfiler();
+    input_server.StopInputServer();
+    if(subwindows!=nullptr){
+        delete [] subwindows;
+        subwindows=nullptr;
+    }
+
+    if(registered_clabacks!=nullptr){
+        delete [] registered_clabacks;
+        registered_clabacks=nullptr;
+    }
+
+    is_ready=false;
+
+    return WindowRetCodes::OK;
 }
 
-int ACD::Window::AddSubwindow(const char* title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
+ACD::Window::WindowRetCodes ACD::Window::AddSubwindow(const char* title, bool* open_flag, ImGuiWindowFlags flags, SubWindowResult (*ptr)(InputServer *io, bool *open_flag))
 {
+
     SubWindow* buffer=new("Subwindow list") SubWindow[subwindow_count+1];
 
     for (int i = 0; i < subwindow_count; i++)
@@ -382,12 +429,12 @@ int ACD::Window::AddSubwindow(const char* title, bool* open_flag, ImGuiWindowFla
     subwindows=buffer;
     subwindow_count++;
     
-    return int(WindowRetCodes::SUCCESS);
+    return WindowRetCodes::OK;
 }
 
-int ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, Modifiers modifiers, InputType type, InputEventResult(*callback)(void* owner), const char* group_name)
+ACD::InputServer::InputServerRetCodes ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, InputServer::Modifiers modifiers, InputServer::InputType type, InputServer::InputEventResult(*callback)(void* owner), const char* group_name)
 {   
-    InputEvent event;
+    InputServer::InputEvent event;
     InputCalback input_calback;
     event.display_name=event_name;
     event.key_id=key;
@@ -397,15 +444,14 @@ int ACD::Window::AddInputEvent(const char* event_name, ImGuiKey key, Modifiers m
     input_calback.ptr_internal=callback;
     input_calback.ptr_external=nullptr;
     input_calback.mode=InputCallbackType::INTERNAL;
-    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
-    int result=input_server.AddEvent(event, group_name);
-    return 0;
+    PtrProcessing::AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
+    return input_server.AddEvent(event, group_name);
 }
 
-//! FIX 
-int ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, Modifiers modifiers, InputType type, InputEventResult (*callback)(), const char* group_name)
+
+ACD::InputServer::InputServerRetCodes ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, InputServer::Modifiers modifiers, InputServer::InputType type, InputServer::InputEventResult (*callback)(), const char* group_name)
 {
-    InputEvent event;
+    InputServer::InputEvent event;
     InputCalback input_calback;
     event.display_name=event_name;
     event.key_id=key;
@@ -415,27 +461,17 @@ int ACD::Window::AddInputEvent(const char *event_name, ImGuiKey key, Modifiers m
     input_calback.ptr_internal=nullptr;
     input_calback.ptr_external=callback;
     input_calback.mode=InputCallbackType::EXTERNAL;
-    AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
-    int result=input_server.AddEvent(event, group_name);
-    return 0;
+    PtrProcessing::AppendArray(&registered_clabacks, input_calback, &registered_clabacks_amount, "Appended Callback");
+    return input_server.AddEvent(event, group_name);
 }
 
-int ACD::Window::AddInputGroup(const char* group_name)
+ACD::InputServer::InputServerRetCodes ACD::Window::AddInputGroup(const char* group_name)
 {
     return input_server.AddGroup(group_name);
 }
 
 ACD::Window::~Window()
 {
-    if(subwindows!=nullptr){
-        delete [] subwindows;
-        subwindows=nullptr;
-    }
-
-    if(registered_clabacks!=nullptr){
-        delete [] registered_clabacks;
-        registered_clabacks=nullptr;
-    }
     
 }
 

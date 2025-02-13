@@ -1,9 +1,9 @@
 #include "SmalFuncs.hpp"
 
-void ACD::Strcopy(const char *source, char **dest, const char * tag)
+void ACD::PtrProcessing::Strcopy(const char *source, char **dest, const char * tag)
 {
     if((*dest)!=nullptr){
-        s_log.Log("Target is not nullptr, deleting target before copying.", LoggingLevel::CRIT, "ACD::CopyPtr");
+        s_log.Log("Target is not nullptr, deleting target before copying.", Logger::LoggingLevel::CRIT, "ACD::CopyPtr");
         return;
     }
 
@@ -22,9 +22,28 @@ void ACD::Strcopy(const char *source, char **dest, const char * tag)
     }
 }
 
-bool ACD::cmp_str::operator()(char const *a, char const *b) const
+bool ACD::PtrProcessing::CompareStrings::operator()(const char* a, const char* b) const
 {
-    
-    return std::strcmp(a, b) < 0;
-
+    return FullCompare(a, b) < 0;
 }
+
+int ACD::PtrProcessing::CompareStrings::FullCompare(const char* a, const char* b)
+{
+    unsigned int cou=0;
+    while(a[cou] == b[cou]){
+        if(a[cou]=='\0'){
+            return 0;
+        }
+        cou++;
+    }
+
+    if(a[cou]>b[cou]){
+        return 1;
+    }
+    else{
+        return -1;
+    }
+
+    return 0;
+}
+

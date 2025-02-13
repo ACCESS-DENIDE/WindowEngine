@@ -1,125 +1,116 @@
 #include "MemoryProfiler.hpp"
 
 static size_t allocated_size=0;
-void ACD::Chain::UpdateLast(Chain *caller, Chain *new_last)
+
+ACD::MemoryProfiler::MemoryChain::MemoryChain()
 {
-    if(caller==last){
-        last=new_last;
-    }
-}
-ACD::Chain::Chain()
-{
+    is_top=true;
+
+    last=this;
     next=nullptr;
     prev=nullptr;
-    last=this;
-
-    pointer=nullptr;
-    meta_data.tag=nullptr;
-    meta_data.size=0;
     top=this;
-    
 
-    is_top=true;
+    meta_data.is_tagged=false;
+    meta_data.size=0;
+    meta_data.tag=nullptr;
+    pointer=nullptr;
 
 }
 
 const char tag_not_given[]="Tag_Not_provided";
 
 
-void ACD::Chain::Add(void* ptr, char const* tag, size_t size, bool is_tagged, unsigned int new_id)
+void ACD::MemoryProfiler::MemoryChain::Add(void* const ptr, char const* const tag, size_t size, const bool is_tagged)
 {
     last->pointer=ptr;
     last->meta_data.is_tagged=is_tagged;
-    last->meta_data.tag=tag;
     last->meta_data.size=size;
-    
-    last->next=(Chain*)std::malloc(sizeof(ACD::Chain));
-    allocated_size+=sizeof(ACD::Chain);
-    last->next->prev=last;
-    last->next->next=nullptr;
-    last->next->top=this;
-    last->next->pointer=nullptr;
-    last->next->meta_data.tag=nullptr;
-    last->next->meta_data.size=0;
-    last->next->is_top=false;
-    last=last->next;
+    last->meta_data.tag=tag;
+
+    MemoryChain* new_elem=(MemoryChain*)std::malloc(sizeof(MemoryChain));
+    new_elem->last=nullptr;
+    new_elem->next=nullptr;
+    new_elem->prev=last;
+    new_elem->top=this;
+
+    new_elem->is_top=false;
+
+    last->next=new_elem;
+    last=new_elem;
 }
 
-void ACD::Chain::Remove(void *ptr, bool flag)
+void ACD::MemoryProfiler::MemoryChain::Remove(void *const ptr, const bool flag)
 {
-    if(pointer==nullptr){
-        prev->Remove(ptr, false);
-        return;
-    }
     if(flag){
-        last->Remove(ptr, false);
+        last->prev->Remove(ptr, false);
         return;
     }
-    if(pointer==ptr){
+
+    if(ptr==pointer){
         if(is_top){
-            if(next!=nullptr){
+            if(next==nullptr){
+                meta_data.is_tagged=false;
+                meta_data.size=0;
+                meta_data.tag=nullptr;
+                pointer=nullptr;
+
+                last=this;
+
+
+            }
+            else{
+                meta_data.is_tagged=next->meta_data.is_tagged;
+                meta_data.size=next->meta_data.size;
+                meta_data.tag=next->meta_data.tag;
                 pointer=next->pointer;
-                meta_data=next->meta_data;
                 if(next->next!=nullptr){
                     next->next->prev=this;
                 }
-                else{
-                    last=next->prev;
-                }
-                Chain* temp=next;
-                next=next->next;
-                
-                free(temp);
-                allocated_size-=sizeof(ACD::Chain);
-            }else
-            {
-                pointer=nullptr;
-                meta_data.tag=nullptr;
-                meta_data.size=0;
-                last=this;
+                MemoryChain* tmp= next->next;
+                free(next);
+                next=tmp;
+
             }
+
         }
-        else
-        {
-            prev->next=next;
-            if(next!=nullptr){
-                next->prev=prev;
-            }
-            else{
+        else{
+            if(next==nullptr){
                 top->last=prev;
             }
+            else{
+                next->prev=prev;
+            }
 
-            
-            allocated_size-=sizeof(ACD::Chain);
+            prev->next=next;
+
             free(this);
+
+
         }
     }
-    else
-    {
+    else{
+        if(is_top){
+            ACD::s_log.Log("Attempt to pasthrough top chain element.", ACD::Logger::LoggingLevel::CRIT, "Heap");
+            //! MAYBE NOT A GOOD IDEA
+            return;
+
+        }
         prev->Remove(ptr, false);
+
     }
+
+    if(top->last!=top && top->next==nullptr){
+        s_log.Log("We fucked");
+        return;
+    }
+
+
 }
 
-size_t ACD::Chain::GetSize(void *ptr, bool flag)
-{
-    if(pointer==nullptr){
-        
-        return prev->GetSize(ptr, false);
-    }
-    if(flag){
-        
-        return last->GetSize(ptr, false);
-    }
-    if(pointer==ptr){
-        return meta_data.size;
-    }
-    else
-    {
-        return prev->GetSize(ptr, false);
-    }
-}
 
-void ACD::Chain::GetData(char const**name_holder, size_t *size_holder, void **ptr_holder)
+
+void ACD::MemoryProfiler::MemoryChain::GetData(const char ** const name_holder, size_t * const size_holder, void ** const ptr_holder) const
 {
     if(name_holder!=nullptr)
     {
@@ -142,24 +133,25 @@ void ACD::Chain::GetData(char const**name_holder, size_t *size_holder, void **pt
     }
 }
 
-ACD::Chain::~Chain()
+ACD::MemoryProfiler::MemoryChain::~MemoryChain()
 {
+
 }
 
-ACD::Chain *ACD::Chain::GetNext()
+ACD::MemoryProfiler::MemoryChain *ACD::MemoryProfiler::MemoryChain::GetNext() const
 {
     return next;
 }
 
-bool ACD::Chain::IsValid()
+bool ACD::MemoryProfiler::MemoryChain::IsValid() const
 {
     return next!=nullptr;
 }
 
-static ACD::Chain ptr_chain;
+static ACD::MemoryProfiler::MemoryChain ptr_chain;
 
 
-ACD::Chain *ACD::GetAllocatedPointers()
+ACD::MemoryProfiler::MemoryChain * ACD::MemoryProfiler::GetAllocatedPointers()
 {
     if(STORE_PTR_DATA){
         return &ptr_chain;
@@ -170,41 +162,55 @@ ACD::Chain *ACD::GetAllocatedPointers()
     }
 }
 
-size_t ACD::GetAllocatedSize()
+size_t ACD::MemoryProfiler::GetAllocatedSize()
 {
     return allocated_size;
 }
 
-bool ACD::LogLeaks()
+bool ACD::MemoryProfiler::LogLeaks()
 {
-    Chain* ptrs=GetAllocatedPointers();
-    size_t untagged_cou=0;
-    size_t tagged_cou=0;
-
-    const char* tag=nullptr;
-    size_t ptr_size=0;
-    void* ptr=nullptr;
-    while(ptrs->IsValid()){
-
-        ptrs->GetData(&tag, &ptr_size, &ptr);
-        ptrs=ptrs->GetNext();
-        if(std::strcmp(tag_not_given, tag)==0){
-            untagged_cou+=ptr_size;
-            continue;
-        }
-
-        ACD::s_log.Log("Unallocated:" + std::string(tag), ACD::LoggingLevel::CRIT, "Heap");
-        tagged_cou+=ptr_size;
-
-    }
-
-    if(untagged_cou==0 && tagged_cou==0){
-        ACD::s_log.Log("No leaks detected", ACD::LoggingLevel::WARN, "Heap");
+    if(allocated_size==0){
+        ACD::s_log.Log("Memory leaks not detected.", ACD::Logger::LoggingLevel::WARN, "Heap");
         return false;
     }
 
-    ACD::s_log.Log("Total tagged objects: "+std::to_string(tagged_cou), ACD::LoggingLevel::CRIT, "Heap");
-    ACD::s_log.Log("Total untagged objects: "+std::to_string(untagged_cou), ACD::LoggingLevel::CRIT, "Heap");
+    ACD::s_log.Log("Total unallocated size: "+std::to_string(allocated_size)+".", ACD::Logger::LoggingLevel::WARN, "Heap");
+
+    if(STORE_PTR_DATA){
+
+        MemoryChain* ptrs=GetAllocatedPointers();
+        size_t untagged_cou=0;
+        size_t tagged_cou=0;
+
+        const char* tag=nullptr;
+        size_t ptr_size=0;
+        void* ptr=nullptr;
+        while(ptrs->IsValid()){
+
+            ptrs->GetData(&tag, &ptr_size, &ptr);
+            ptrs=ptrs->GetNext();
+            if(std::strcmp(tag_not_given, tag)==0){
+                untagged_cou+=ptr_size;
+                continue;
+            }
+
+            ACD::s_log.Log("Unallocated:" + std::string(tag), ACD::Logger::LoggingLevel::CRIT, "Heap");
+            tagged_cou+=ptr_size;
+
+        }
+
+        if(untagged_cou==0 && tagged_cou==0){
+            ACD::s_log.Log("No profilable leaks detected", ACD::Logger::LoggingLevel::WARN, "Heap");
+            return true;
+        }
+
+        ACD::s_log.Log("Total tagged objects: "+std::to_string(tagged_cou), ACD::Logger::LoggingLevel::CRIT, "Heap");
+        ACD::s_log.Log("Total untagged objects: "+std::to_string(untagged_cou), ACD::Logger::LoggingLevel::CRIT, "Heap");
+    }
+    else
+    {
+        ACD::s_log.Log("Deep memory profiling disabled, no further information.", ACD::Logger::LoggingLevel::WARN, "Heap");
+    }
 
     return true;
 
@@ -212,92 +218,96 @@ bool ACD::LogLeaks()
 
 #ifndef DISABLE_SPECIAL_ALLOCATORS
 
-void* operator new(size_t size, char const* label)
+void* operator new(const size_t size, char const* const label)
 {
+    size_t expected_size=size;
     if(size==0){
-        size++;
+        expected_size=1;
     }
 
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size))){
+    if(!(ptr=std::malloc(expected_size))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size;
+    allocated_size+=expected_size;
 
 
     if(STORE_PTR_DATA){
-        ptr_chain.Add(ptr, label, size, true);
+        ptr_chain.Add(ptr, label, expected_size, true);
     }
     
     return ptr;
 };
 
-void* operator new [](size_t size, char const* label)
+void* operator new [](const size_t size, char const* const label)
 {
+    size_t expected_size=size;
     if(size==0){
-        size++;
+        expected_size=1;
     }
 
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size+sizeof(size_t)))){
+    if(!(ptr=std::malloc(expected_size+sizeof(size_t)))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size+sizeof(size_t);
+    allocated_size+=expected_size+sizeof(size_t);
 
     size_t* ptr_size=(size_t*)ptr;
-    ptr_size[0]=size;
+    ptr_size[0]=expected_size;
     ptr=(void*)(ptr_size+1);
 
     if(STORE_PTR_DATA){
-        ptr_chain.Add(ptr, label, size, true);
+        ptr_chain.Add(ptr, label, expected_size, true);
     }
 
     return ptr;
 };
 
 
-void *operator new(std::size_t size)
+void *operator new(const std::size_t size)
 {
+    size_t expected_size=size;
     if(size==0){
-        size++;
+        expected_size=1;
     }
 
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size))){
+    if(!(ptr=std::malloc(expected_size))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size;
+    allocated_size+=expected_size;
 
 
     if(STORE_PTR_DATA){
-        ptr_chain.Add(ptr, tag_not_given, size, false);
+        ptr_chain.Add(ptr, tag_not_given, expected_size, false);
     }
     
     return ptr;
 }
 
-void *operator new[](std::size_t size)
+void *operator new[](const std::size_t size)
 {
+    size_t expected_size=size;
     if(size==0){
-        size++;
+        expected_size=1;
     }
 
     void* ptr=nullptr;
-    if(!(ptr=std::malloc(size+sizeof(size_t)))){
+    if(!(ptr=std::malloc(expected_size+sizeof(size_t)))){
         throw std::bad_alloc{};
     }
 
-    allocated_size+=size+sizeof(size_t);
+    allocated_size+=expected_size+sizeof(size_t);
 
     size_t* ptr_size=(size_t*)ptr;
-    ptr_size[0]=size;
+    ptr_size[0]=expected_size;
     ptr=(void*)(ptr_size+1);
 
     if(STORE_PTR_DATA){
-        ptr_chain.Add(ptr, tag_not_given, size, false);
+        ptr_chain.Add(ptr, tag_not_given, expected_size, false);
     }
 
     return ptr;
@@ -305,7 +315,7 @@ void *operator new[](std::size_t size)
 
 
 
-void operator delete(void *ptr, size_t size) noexcept
+void operator delete(void * const ptr, const size_t size) noexcept
 {
     if(STORE_PTR_DATA){  
         ptr_chain.Remove(ptr);
@@ -318,7 +328,7 @@ void operator delete(void *ptr, size_t size) noexcept
 }
 
 
-void operator delete[](void *ptr) noexcept
+void operator delete[](void *const ptr) noexcept
 {
 
     if(STORE_PTR_DATA){  
@@ -327,7 +337,69 @@ void operator delete[](void *ptr) noexcept
 
     size_t* ptr_size=(size_t*)ptr;
     allocated_size-=ptr_size[-1]+sizeof(size_t);
-    ptr=(void*)(ptr_size-1);
+    void* shifted_ptr=(void*)(ptr_size-1);
+
+    std::free(shifted_ptr);
+}
+
+#else
+
+void* operator new(const size_t size, char const* const label)
+{
+    size_t expected_size=size;
+    if(size==0){
+        expected_size=1;
+    }
+    void* ptr=std::malloc(expected_size);
+
+    return ptr;
+};
+
+void* operator new [](const size_t size, char const* const label)
+{
+    size_t expected_size=size;
+    if(size==0){
+        expected_size=1;
+    }
+    void* ptr=std::malloc(expected_size);
+
+    return ptr;
+};
+
+
+void *operator new(const std::size_t size)
+{
+    size_t expected_size=size;
+    if(size==0){
+        expected_size=1;
+    }
+    void* ptr=std::malloc(expected_size);
+
+    return ptr;
+}
+
+void *operator new[](const std::size_t size)
+{
+    size_t expected_size=size;
+    if(size==0){
+        expected_size=1;
+    }
+    void* ptr=std::malloc(expected_size);
+
+    return ptr;
+}
+
+
+
+void operator delete(void *const ptr, const size_t size) noexcept
+{
+
+    std::free(ptr);
+}
+
+
+void operator delete[](void * const ptr) noexcept
+{
 
     std::free(ptr);
 }
