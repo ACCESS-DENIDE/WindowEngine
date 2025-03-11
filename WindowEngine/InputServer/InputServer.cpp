@@ -97,7 +97,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::AddSystemEvent(InputEven
     
     PtrProcessing::AppendArray(&(system_group.events), event, &system_group.events_amount, "System Group");
 
-    return InputServerRetCodes::SUCCESS;
+    return InputServerRetCodes::OK;
 }
 
 bool IsLegacyNativeDupe(ImGuiKey) {
@@ -286,7 +286,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::PollInputs(int** events,
     if(active_group==nullptr){
         return InputServerRetCodes::NO_ACTIVE_GROUP;
     }
-    return InputServerRetCodes::SUCCESS;
+    return InputServerRetCodes::OK;
     
 }
 
@@ -342,7 +342,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::AddGroup(const char* nam
 
     (*groups)[name]=InputGroup(name);
 
-    return InputServerRetCodes::SUCCESS;
+    return InputServerRetCodes::OK;
 }
 
 ACD::InputServer::InputServerRetCodes ACD::InputServer::SwitchGroup(const char *new_group_name)
@@ -353,7 +353,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::SwitchGroup(const char *
     }
 
     active_group=&((*groups)[new_group_name]);
-    return InputServerRetCodes::SUCCESS;
+    return InputServerRetCodes::OK;
 }
 
 ACD::InputServer::InputServerRetCodes ACD::InputServer::AddEvent(InputEvent event, const char* group_name)
@@ -383,7 +383,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::AddEvent(InputEvent even
         (*groups)[group_name].events_amount=1;
         (*groups)[group_name].events=new("Group input event") InputEvent[(*groups)[group_name].events_amount];
         (*groups)[group_name].events[0]=event;
-        return InputServerRetCodes::SUCCESS;
+        return InputServerRetCodes::OK;
     }
 
     InputEvent* temp=new("Group input events") InputEvent[(*groups)[group_name].events_amount+1];
@@ -394,7 +394,7 @@ ACD::InputServer::InputServerRetCodes ACD::InputServer::AddEvent(InputEvent even
     (*groups)[group_name].events_amount++;
     delete [] (*groups)[group_name].events;
     (*groups)[group_name].events=temp;
-    return InputServerRetCodes::SUCCESS;
+    return InputServerRetCodes::OK;
 }
 
 void ACD::InputServer::StopInputServer()
