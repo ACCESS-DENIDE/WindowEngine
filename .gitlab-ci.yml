@@ -14,6 +14,6 @@ static_analysing:
     script:
     - apt-get update
     - apt-get upgrade -y
-    - apt-get install libwayland-dev pkg-config libxkbcommon-dev libxkbcommon-x11-0  -y
+    - apt-get install libwayland-dev pkg-config libxkbcommon-dev libxkbcommon-x11-0  libx11-dev -y
     - git submodule update --init --recursive
     - run_analysis.sh 
