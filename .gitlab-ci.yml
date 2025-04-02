@@ -1,0 +1,15 @@
+stages:
+  - prebuild_stage
+  - build_stage
+  - deploy_stage
+
+static_analysing:
+    stage: prebuild_stage
+    image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
+    artifacts:
+        reports:
+            codequality: /reports/gl-code-quality.json
+        paths:
+            - /reports/
+    script:
+    - run_analysis.sh 
