@@ -12,5 +12,5 @@ static_analysing:
         paths:
             - /reports/
     script:
-    - ls -la
+    - git submodule update --init --recursive
     - run_analysis.sh 
