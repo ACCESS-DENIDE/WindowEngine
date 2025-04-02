@@ -13,4 +13,4 @@ static_analysing:
             - /reports/
     script:
     - ls -la
-    #- run_analysis.sh 
+    - run_analysis.sh 
