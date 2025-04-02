@@ -12,4 +12,5 @@ static_analysing:
         paths:
             - /reports/
     script:
+    - ls -la
     - run_analysis.sh 
