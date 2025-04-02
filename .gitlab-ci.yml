@@ -14,6 +14,6 @@ static_analysing:
     script:
     - apt-get update
     - apt-get upgrade -y
-    - apt-get install libwayland-dev -y
+    - apt-get install libwayland-dev pkg-config -y
     - git submodule update --init --recursive
     - run_analysis.sh 
