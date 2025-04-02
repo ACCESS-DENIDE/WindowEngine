@@ -12,6 +12,7 @@ static_analysing:
         paths:
             - /reports/
     script:
-    - apt-get install libwayland-dev wayland-protocols -y
+    - apt-get update
+    - apt-get install wayland-scanner++ wayland-protocols -y
     - git submodule update --init --recursive
     - run_analysis.sh 
