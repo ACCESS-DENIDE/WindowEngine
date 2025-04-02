@@ -12,5 +12,6 @@ static_analysing:
         paths:
             - /reports/
     script:
+    - sudo apt-get install libwayland-dev wayland-protocols -y
     - git submodule update --init --recursive
     - run_analysis.sh 
