@@ -9,7 +9,9 @@ cppcheck:
         paths:
             - /reports/
     stage: static_analysis
-    script: run_cppcheck.sh
+    script:
+        - git submodule update --init --recursive 
+        - run_cppcheck.sh
 
 clang-tidy:
     image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
@@ -17,7 +19,10 @@ clang-tidy:
         paths:
             - /reports/
     stage: static_analysis
-    script: run_clang_tidy.sh
+    script:
+    
+        - git submodule update --init --recursive
+        - run_clang_tidy.sh
 
 flawfinder:
     image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
@@ -25,7 +30,9 @@ flawfinder:
         paths:
             - /reports/
     stage: static_analysis
-    script: run_flawfinder.sh
+    script:
+        - git submodule update --init --recursive
+        - run_flawfinder.sh
 
 report_merge:
     image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
