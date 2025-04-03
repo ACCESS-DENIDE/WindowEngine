@@ -1,16 +1,42 @@
 stages:
-  - prebuild_stage
-  - build_stage
-  - deploy_stage
+  - static_analysis
+  - report_merge
 
-static_analysing:
-    stage: prebuild_stage
+# Static Analysis Pipeline
+cppcheck:
+    image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
+    artifacts:
+        paths:
+            - /reports/
+    stage: static_analysis
+    script: run_cppcheck.sh
+
+clang-tidy:
+    image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
+    artifacts:
+        paths:
+            - /reports/
+    stage: static_analysis
+    script: run_clang_tidy.sh
+
+flawfinder:
+    image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
+    artifacts:
+        paths:
+            - /reports/
+    stage: static_analysis
+    script: run_flawfinder.sh
+
+report_merge:
     image: containers.sperma.shop/beer-hunters/staticanalysisimage/static_analyzer:latest
     artifacts:
         reports:
             codequality: /reports/gl-code-quality.json
         paths:
             - /reports/
-    script:
-    - git submodule update --init --recursive
-    - run_analysis.sh 
+    stage: report_merge
+    needs:              # Wait for all static analysis jobs
+        - cppcheck
+        - clang-tidy
+        - flawfinder
+    script: merge_all.sh
