@@ -12,8 +12,5 @@ static_analysing:
         paths:
             - /reports/
     script:
-    - apt-get update
-    - apt-get upgrade -y
-    - apt-get install libwayland-dev libxkbcommon-dev wayland-protocols extra-cmake-modules xorg-dev -y
     - git submodule update --init --recursive
     - run_analysis.sh 
